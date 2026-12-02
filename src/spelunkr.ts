@@ -940,6 +940,24 @@ export class ChannelSchedule {
     }
     return out;
   }
+
+  /** Return all video programs overlapping [startMs, endMs) for a cable-style EPG timeline grid. */
+  window(startMs: number, endMs: number): Airing[] {
+    if (endMs <= startMs) return [];
+    const out: Airing[] = [];
+    let cursor = startMs;
+    for (let guard = 0; guard < 160 && cursor < endMs; guard++) {
+      const item = this.airing(cursor);
+      if (item.kind === "video") {
+        if (!out.length || out[out.length - 1].id !== item.id) {
+          out.push(item);
+        }
+      }
+      if (item.endMs <= cursor) break;
+      cursor = item.endMs;
+    }
+    return out;
+  }
 }
 
 export class SpelunkrClient {

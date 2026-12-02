@@ -143,12 +143,18 @@
         </aside>
       </section>
 
-      <!-- Full-Width Prevue-Style Cable Guide Grid (Bottom ~80% of screen) -->
+      <!-- Full-Width Prevue-Style Cable EPG Timeline Guide (Bottom ~80% of screen) -->
       <main id="guide-grid-wrap">
         <div id="guide-col-head">
-          <span class="col-ch">CHANNEL</span>
-          <span class="col-now">ON AIR NOW</span>
-          <span class="col-next">UP NEXT</span>
+          <div class="col-ch-head">
+            <span>CHANNEL</span>
+            <div class="tl-nav" role="group" aria-label="Guide timeline navigation">
+              <button id="tl-prev" class="tl-nav-btn" aria-label="Earlier" title="Earlier (30m)">◀</button>
+              <button id="tl-now" class="tl-nav-btn tl-now-btn" aria-label="Jump to now" title="Jump to Now">NOW</button>
+              <button id="tl-next" class="tl-nav-btn" aria-label="Later" title="Later (30m)">▶</button>
+            </div>
+          </div>
+          <div id="guide-time-ruler" aria-label="Schedule timeline"></div>
           <span class="col-fav">★</span>
         </div>
         <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>

@@ -64,6 +64,10 @@ const els = {
   btnChUp: $<HTMLButtonElement>("#btn-ch-up"),
   btnMute: $<HTMLButtonElement>("#btn-mute"),
   btnCrt: $<HTMLButtonElement>("#btn-crt"),
+  guideTimeRuler: $<HTMLElement>("#guide-time-ruler"),
+  tlPrev: $<HTMLButtonElement>("#tl-prev"),
+  tlNow: $<HTMLButtonElement>("#tl-now"),
+  tlNext: $<HTMLButtonElement>("#tl-next"),
   guideStatus: $<HTMLElement>("#guide-status"),
   guideList: $<HTMLOListElement>("#guide-list"),
   settingsSheet: $<HTMLElement>("#settings-sheet"),
@@ -328,51 +332,194 @@ function updateBumpOverlay(airing: Airing, ch: SpelunkrChannel): void {
   }
 }
 
+// --- Classic Cable EPG Timeline Engine (3-Hour Window in 6 × 30-Min Slots) ---
+const TIMELINE_SLOT_MS = 30 * 60_000;
+const TIMELINE_SLOTS = 6;
+const TIMELINE_WINDOW_MS = TIMELINE_SLOT_MS * TIMELINE_SLOTS;
+let timelineOffsetSlots = 0;
+let lastRulerKey = "";
+
+function formatRuntimeClock(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const remS = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(remS).padStart(2, "0")}`;
+  return `${m}:${String(remS).padStart(2, "0")}`;
+}
+
+function getTimelineBounds(nowMs: number): { startMs: number; endMs: number; nowPct: number | null } {
+  const baseStart = Math.floor(nowMs / TIMELINE_SLOT_MS) * TIMELINE_SLOT_MS;
+  const startMs = baseStart + timelineOffsetSlots * TIMELINE_SLOT_MS;
+  const endMs = startMs + TIMELINE_WINDOW_MS;
+  const nowPct =
+    nowMs >= startMs && nowMs <= endMs ? ((nowMs - startMs) / TIMELINE_WINDOW_MS) * 100 : null;
+  return { startMs, endMs, nowPct };
+}
+
+function renderTimeRuler(startMs: number, nowPct: number | null): void {
+  const rulerKey = `${startMs}|${nowPct !== null ? nowPct.toFixed(1) : "none"}|${timelineOffsetSlots}`;
+  if (rulerKey === lastRulerKey) return;
+  lastRulerKey = rulerKey;
+
+  els.tlPrev.disabled = timelineOffsetSlots <= 0;
+  els.tlNow.classList.toggle("is-shifted", timelineOffsetSlots > 0);
+
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < TIMELINE_SLOTS; i++) {
+    const slot = document.createElement("div");
+    slot.className = "ruler-slot";
+    slot.textContent = formatClock(startMs + i * TIMELINE_SLOT_MS);
+    frag.append(slot);
+  }
+  if (nowPct !== null) {
+    const pip = document.createElement("div");
+    pip.className = "ruler-now-pip";
+    pip.style.left = `${nowPct.toFixed(2)}%`;
+    frag.append(pip);
+  }
+  els.guideTimeRuler.replaceChildren(frag);
+}
+
 type GuideRowRefs = {
   li: HTMLLIElement;
-  nowTitle: HTMLSpanElement;
-  bar: HTMLDivElement;
-  barFill: HTMLDivElement;
-  rem: HTMLSpanElement;
-  nextTitle: HTMLSpanElement;
-  nextSub: HTMLDivElement;
+  timeline: HTMLDivElement;
+  blocksLayer: HTMLDivElement;
+  nowLine: HTMLDivElement;
   favBtn: HTMLButtonElement;
+  lastBlocksSig: string;
 };
 
 const guideRowCache = new Map<string, GuideRowRefs>();
 let renderedChannelOrderKey = "";
 
-function updateGuideRowContent(refs: GuideRowRefs, ch: SpelunkrChannel, now: number): void {
+function updateGuideRowContent(
+  refs: GuideRowRefs,
+  ch: SpelunkrChannel,
+  now: number,
+  startMs: number,
+  endMs: number,
+  nowPct: number | null,
+): void {
   const isActive = currentChannel?.id === ch.id;
   refs.li.classList.toggle("is-active", isActive);
 
-  const sched = schedules.get(ch.id);
-  const airing = sched ? sched.airing(now) : null;
-  const up = sched ? sched.upcoming(now, 1)[0] : null;
-
-  refs.nowTitle.textContent = airing ? airing.title : "Loading schedule…";
-
-  if (airing) {
-    refs.bar.hidden = false;
-    refs.barFill.style.width = `${(airing.progress * 100).toFixed(0)}%`;
-    refs.rem.hidden = false;
-    refs.rem.textContent = formatRemaining(airing.remaining);
+  if (nowPct !== null) {
+    refs.nowLine.hidden = false;
+    refs.nowLine.style.left = `${nowPct.toFixed(2)}%`;
   } else {
-    refs.bar.hidden = true;
-    refs.rem.hidden = true;
+    refs.nowLine.hidden = true;
   }
-
-  refs.nextTitle.textContent = up ? up.title : "—";
-  refs.nextSub.textContent = up ? formatClock(up.startMs) : "";
 
   const isFav = favorites.has(ch.id);
   refs.favBtn.classList.toggle("is-fav", isFav);
   refs.favBtn.textContent = isFav ? "★" : "☆";
+
+  const sched = schedules.get(ch.id);
+  const minuteBucket = Math.floor(now / 20_000);
+  const sig = `${startMs}|${sched ? "1" : "0"}|${minuteBucket}`;
+  if (refs.lastBlocksSig === sig) return;
+  refs.lastBlocksSig = sig;
+
+  if (!sched) {
+    const loading = document.createElement("div");
+    loading.className = "tl-loading";
+    loading.textContent = "Loading schedule…";
+    refs.blocksLayer.replaceChildren(loading);
+    return;
+  }
+
+  const items = sched.window(startMs, endMs);
+  const frag = document.createDocumentFragment();
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const nextItem = items[i + 1];
+    // Bridge short station breaks/commercials (<=3m) so consecutive shows butt cleanly like a cable grid
+    const visualEndMs =
+      nextItem && nextItem.startMs > item.endMs && nextItem.startMs - item.endMs <= 3 * 60_000
+        ? nextItem.startMs
+        : item.endMs;
+
+    const clampedStart = Math.max(item.startMs, startMs);
+    const clampedEnd = Math.min(visualEndMs, endMs);
+    if (clampedEnd <= clampedStart) continue;
+
+    const leftPct = ((clampedStart - startMs) / TIMELINE_WINDOW_MS) * 100;
+    const widthPct = Math.max(1.0, ((clampedEnd - clampedStart) / TIMELINE_WINDOW_MS) * 100);
+    const isLive = now >= item.startMs && now < visualEndMs;
+    const contLeft = item.startMs < startMs;
+    const contRight = item.endMs > endMs;
+    const durSec = Math.max(1, (item.endMs - item.startMs) / 1000);
+    const runtimeStr = formatRuntimeClock(durSec);
+
+    const block = document.createElement("div");
+    block.className =
+      "tl-block" +
+      (isLive ? " is-live" : "") +
+      (contLeft ? " cont-left" : "") +
+      (contRight ? " cont-right" : "");
+    block.style.left = `${leftPct.toFixed(3)}%`;
+    block.style.width = `${widthPct.toFixed(3)}%`;
+    block.title = `${item.title}${item.program?.year ? ` (${item.program.year})` : ""} · ${formatClock(item.startMs)} – ${formatClock(item.endMs)} (${runtimeStr})`;
+
+    const titleRow = document.createElement("div");
+    titleRow.className = "tl-title-row";
+    if (contLeft) {
+      const lArr = document.createElement("span");
+      lArr.className = "tl-cont-left";
+      lArr.textContent = "◂";
+      titleRow.append(lArr);
+    }
+    if (widthPct >= 4.5) {
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "tl-title";
+      titleSpan.textContent = item.title;
+      titleRow.append(titleSpan);
+      if (item.program?.year && widthPct >= 14) {
+        const yearSpan = document.createElement("span");
+        yearSpan.className = "tl-year";
+        yearSpan.textContent = String(item.program.year);
+        titleRow.append(yearSpan);
+      }
+    }
+    if (contRight && widthPct >= 8) {
+      const rArr = document.createElement("span");
+      rArr.className = "tl-cont-arrow";
+      rArr.textContent = "▸";
+      titleRow.append(rArr);
+    }
+    block.append(titleRow);
+
+    if (widthPct >= 7) {
+      const meta = document.createElement("div");
+      meta.className = "tl-meta";
+      meta.textContent = runtimeStr;
+      block.append(meta);
+    }
+
+    if (isLive) {
+      const prog = document.createElement("div");
+      prog.className = "tl-live-bar";
+      const fill = document.createElement("div");
+      fill.className = "tl-live-fill";
+      const pct = Math.max(0, Math.min(100, ((now - item.startMs) / Math.max(1, item.endMs - item.startMs)) * 100));
+      fill.style.width = `${pct.toFixed(1)}%`;
+      prog.append(fill);
+      block.append(prog);
+    }
+
+    frag.append(block);
+  }
+
+  refs.blocksLayer.replaceChildren(frag);
 }
 
 function renderGuideList(scrollActiveIntoView = false): void {
   const list = visibleChannels();
   const now = Date.now();
+  const { startMs, endMs, nowPct } = getTimelineBounds(now);
+  renderTimeRuler(startMs, nowPct);
 
   if (!list.length) {
     els.guideStatus.hidden = false;
@@ -393,7 +540,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
   if (orderKey === renderedChannelOrderKey && guideRowCache.size === list.length) {
     for (const ch of list) {
       const refs = guideRowCache.get(ch.id);
-      if (refs) updateGuideRowContent(refs, ch, now);
+      if (refs) updateGuideRowContent(refs, ch, now, startMs, endMs, nowPct);
     }
     if (scrollActiveIntoView && currentChannel) {
       guideRowCache.get(currentChannel.id)?.li.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -409,13 +556,16 @@ function renderGuideList(scrollActiveIntoView = false): void {
     li.className = "guide-row";
     li.dataset.id = ch.id;
 
-    // Channel cell
+    // Channel cell: classic yellow dial + colored emoji icon + yellow name + category
     const chCell = document.createElement("div");
     chCell.className = "row-ch";
     const dial = document.createElement("span");
     dial.className = "row-dial";
-    dial.style.setProperty("--ch-color", ch.color || "#455a64");
     dial.textContent = dialText(ch);
+    const icon = document.createElement("span");
+    icon.className = "row-icon";
+    icon.style.setProperty("--ch-color", ch.color || "#455a64");
+    icon.textContent = ch.emoji || dialText(ch);
     const chMeta = document.createElement("div");
     chMeta.className = "row-ch-meta";
     const chName = document.createElement("span");
@@ -425,33 +575,16 @@ function renderGuideList(scrollActiveIntoView = false): void {
     chCat.className = "row-ch-cat";
     chCat.textContent = channelCategory(ch.family);
     chMeta.append(chName, chCat);
-    chCell.append(dial, chMeta);
+    chCell.append(dial, icon, chMeta);
 
-    // On Air Now cell
-    const nowCell = document.createElement("div");
-    nowCell.className = "row-now";
-    const nowTitle = document.createElement("span");
-    nowTitle.className = "row-prog-title";
-    const nowSub = document.createElement("div");
-    nowSub.className = "row-prog-sub";
-    const bar = document.createElement("div");
-    bar.className = "row-bar";
-    const barFill = document.createElement("div");
-    barFill.className = "row-bar-fill";
-    bar.append(barFill);
-    const rem = document.createElement("span");
-    rem.className = "row-rem";
-    nowSub.append(bar, rem);
-    nowCell.append(nowTitle, nowSub);
-
-    // Up Next cell (full-width dedicated column)
-    const nextCell = document.createElement("div");
-    nextCell.className = "row-next";
-    const nextTitle = document.createElement("span");
-    nextTitle.className = "row-prog-title";
-    const nextSub = document.createElement("div");
-    nextSub.className = "row-prog-sub";
-    nextCell.append(nextTitle, nextSub);
+    // Proportional EPG timeline track
+    const timeline = document.createElement("div");
+    timeline.className = "row-timeline";
+    const blocksLayer = document.createElement("div");
+    blocksLayer.className = "tl-blocks-layer";
+    const nowLine = document.createElement("div");
+    nowLine.className = "tl-now-line";
+    timeline.append(blocksLayer, nowLine);
 
     // Favorite button cell
     const favCell = document.createElement("div");
@@ -465,7 +598,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
     });
     favCell.append(favBtn);
 
-    li.append(chCell, nowCell, nextCell, favCell);
+    li.append(chCell, timeline, favCell);
     li.addEventListener("click", () => {
       if (currentChannel?.id === ch.id) {
         setViewMode("watch");
@@ -474,8 +607,8 @@ function renderGuideList(scrollActiveIntoView = false): void {
       }
     });
 
-    const refs: GuideRowRefs = { li, nowTitle, bar, barFill, rem, nextTitle, nextSub, favBtn };
-    updateGuideRowContent(refs, ch, now);
+    const refs: GuideRowRefs = { li, timeline, blocksLayer, nowLine, favBtn, lastBlocksSig: "" };
+    updateGuideRowContent(refs, ch, now, startMs, endMs, nowPct);
     guideRowCache.set(ch.id, refs);
     frag.append(li);
   }
@@ -676,6 +809,25 @@ window.addEventListener("pointerdown", unlockOnGesture, { capture: true, passive
 window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: true });
 
 // --- Event Wiring ---
+els.tlPrev.addEventListener("click", () => {
+  if (timelineOffsetSlots > 0) {
+    timelineOffsetSlots--;
+    renderGuideList();
+  }
+});
+els.tlNow.addEventListener("click", () => {
+  if (timelineOffsetSlots !== 0) {
+    timelineOffsetSlots = 0;
+    renderGuideList();
+  }
+});
+els.tlNext.addEventListener("click", () => {
+  if (timelineOffsetSlots < 24) {
+    timelineOffsetSlots++;
+    renderGuideList();
+  }
+});
+
 els.categoryTabs.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".cat-btn");
   if (!btn) return;
