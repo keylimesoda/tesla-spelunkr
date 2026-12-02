@@ -601,6 +601,34 @@ async function fetchRange(
   if (!resp.ok && resp.status !== 206) {
     throw new Error(`MP4 Range HTTP ${resp.status} (${start}-${endInclusive})`);
   }
+
+  const wantedBytes = Math.max(1, endInclusive - start + 1);
+  const contentLengthHeader = resp.headers.get("Content-Length");
+  const contentLength = contentLengthHeader ? Number(contentLengthHeader) : null;
+
+  // Guard against any server/proxy returning a full-file HTTP 200 instead of 206 Partial Content.
+  if (resp.status === 200 && contentLength && contentLength > wantedBytes + 1024 * 1024) {
+    if (start === 0 && resp.body) {
+      const reader = resp.body.getReader();
+      const out = new Uint8Array(wantedBytes);
+      let received = 0;
+      try {
+        while (received < wantedBytes) {
+          const { value, done } = await reader.read();
+          if (done || !value) break;
+          const take = Math.min(value.byteLength, wantedBytes - received);
+          out.set(value.subarray(0, take), received);
+          received += take;
+        }
+      } finally {
+        void reader.cancel().catch(() => {});
+      }
+      return { data: out.subarray(0, received), totalSize: contentLength, status: 200 };
+    }
+    void resp.body?.cancel().catch(() => {});
+    throw new Error(`Server ignored Range header (HTTP 200, ${Math.round(contentLength / 1048576)} MiB)`);
+  }
+
   const data = new Uint8Array(await resp.arrayBuffer());
   const totalSize =
     parseContentRangeTotal(resp.headers.get("Content-Range")) ??

@@ -72,11 +72,29 @@ async function handleApi(request, url) {
   const init = {
     method: request.method,
     headers,
-    redirect: "follow",
-    ...(cfCacheTtl !== undefined ? { cf: { cacheEverything: true, cacheTtl: cfCacheTtl } } : {}),
+    redirect: route === "media" ? "manual" : "follow",
+    ...(route === "media"
+      ? { cache: "no-store" }
+      : cfCacheTtl !== undefined
+        ? { cf: { cacheEverything: true, cacheTtl: cfCacheTtl } }
+        : {}),
   };
 
-  const upstream = await fetch(upstreamUrl, init);
+  let upstream = await fetch(upstreamUrl, init);
+  if (route === "media") {
+    let targetUrl = upstreamUrl;
+    for (let hops = 0; hops < 5 && [301, 302, 303, 307, 308].includes(upstream.status); hops++) {
+      const loc = upstream.headers.get("Location");
+      if (!loc) break;
+      try {
+        await upstream.body?.cancel();
+      } catch {
+        // Best effort.
+      }
+      targetUrl = new URL(loc, targetUrl).toString();
+      upstream = await fetch(targetUrl, init);
+    }
+  }
   const outHeaders = new Headers(CORS_HEADERS);
   for (const h of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"]) {
     const v = upstream.headers.get(h);
