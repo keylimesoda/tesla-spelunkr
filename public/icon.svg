@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="22" fill="#1C0A57"/>
+  <rect x="10" y="10" width="108" height="108" rx="16" fill="none" stroke="#F8E85E" stroke-width="4"/>
+  <rect x="22" y="26" width="84" height="58" rx="10" fill="#0B0524" stroke="#7B61FF" stroke-width="3"/>
+  <path d="M36 42h56v6H36zm0 14h38v6H36zm0 14h48v6H36z" fill="#F8E85E"/>
+  <circle cx="92" cy="99" r="6" fill="#FF6F00"/>
+  <circle cx="74" cy="99" r="6" fill="#00E5FF"/>
+  <text x="24" y="105" font-family="monospace" font-weight="900" font-size="16" fill="#F8E85E">CH</text>
+</svg>

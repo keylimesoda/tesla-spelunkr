@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1C0A57" />
+  <meta name="description" content="Unofficial Tesla browser client for Spelunkr.tv — 24/7 synchronized retro cable TV from the Internet Archive on a WASM H.264 + WebGL2 engine." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>SPELUNKR · Tesla Retro Cable</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body class="mode-guide">
+  <div id="app">
+    <!-- Top Cable Guide Bar (visible in Guide Mode) -->
+    <header id="guide-header">
+      <div id="brand">
+        <span id="brand-mark">SPELUNKR</span>
+        <span id="brand-tag">RETRO CABLE · WASM</span>
+      </div>
+
+      <nav id="category-tabs" aria-label="Channel categories">
+        <button class="cat-btn active" data-cat="all">ALL</button>
+        <button class="cat-btn" data-cat="favs">★ FAVS</button>
+        <button class="cat-btn" data-cat="rewind">REWIND</button>
+        <button class="cat-btn" data-cat="tv-series">TV SERIES</button>
+        <button class="cat-btn" data-cat="film">MOVIES</button>
+        <button class="cat-btn" data-cat="archive">ARCHIVE</button>
+      </nav>
+
+      <div id="header-right">
+        <span id="live-clock" aria-label="Current time">--:--</span>
+        <button id="settings-btn" class="hdr-btn" aria-label="Settings" title="Settings &amp; Proxy">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2" />
+            <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Upper Split Deck (Monitor + Now Playing Deck in Guide Mode; Fullscreen Stage in Watch Mode) -->
+    <section id="stage-deck">
+      <div id="tv-shell" role="region" aria-label="Live broadcast screen">
+        <canvas id="stage-canvas"></canvas>
+
+        <!-- Authentic Spelunkr Station Break / Up Next Interstitial Overlay -->
+        <div id="bump-overlay" hidden>
+          <div id="bump-badge">STATION BREAK</div>
+          <div id="bump-text"></div>
+          <div id="bump-sub"></div>
+        </div>
+
+        <!-- Tuning / Error Status Overlay -->
+        <div id="tune-overlay" hidden>
+          <div id="tune-spinner" aria-hidden="true"></div>
+          <div id="tune-channel"></div>
+          <div id="tune-msg">Tuning…</div>
+        </div>
+
+        <!-- Classic Cable Box Channel Zap Flash (Watch Mode) -->
+        <div id="zap-osd" hidden>
+          <span id="zap-num">CH --</span>
+          <span id="zap-name"></span>
+        </div>
+
+        <!-- Watch Mode Auto-Hiding Tesla Touch OSD -->
+        <div id="watch-osd" class="visible">
+          <div id="osd-top">
+            <div id="osd-channel-pill">
+              <span id="osd-dial">--</span>
+              <span id="osd-ch-name">SPELUNKR</span>
+            </div>
+            <div id="osd-show-info">
+              <div id="osd-title">Select a channel</div>
+              <div id="osd-meta-row">
+                <span id="osd-meta">LIVE BROADCAST</span>
+                <div id="osd-progress-track"><div id="osd-progress-fill"></div></div>
+              </div>
+              <div id="osd-hud" hidden></div>
+            </div>
+            <div id="osd-clock">--:--</div>
+          </div>
+
+          <div id="osd-bottom">
+            <div class="osd-group">
+              <button id="osd-ch-down" class="osd-btn osd-surf" aria-label="Previous channel">◀ CH −</button>
+              <button id="osd-ch-up" class="osd-btn osd-surf" aria-label="Next channel">CH + ▶</button>
+            </div>
+
+            <div class="osd-group">
+              <button id="osd-guide" class="osd-btn osd-primary">TV GUIDE</button>
+              <button id="osd-play" class="osd-btn">PAUSE</button>
+              <button id="osd-mute" class="osd-btn">SOUND ON</button>
+              <button id="osd-crt" class="osd-btn active">CRT</button>
+              <button id="osd-aspect" class="osd-btn">FIT</button>
+              <button id="osd-hud-btn" class="osd-btn">HUD</button>
+              <button id="osd-fullscreen" class="osd-btn">FULL</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tap hint in Guide preview -->
+        <button id="preview-expand-hint" aria-label="Expand to full screen">TAP FOR FULL SCREEN</button>
+      </div>
+
+      <!-- Guide Mode Right-Side Now Playing & Tesla Controls Panel -->
+      <aside id="now-panel" aria-label="Now playing">
+        <div id="now-header">
+          <span id="now-dial">--</span>
+          <div id="now-ch-wrap">
+            <h1 id="now-ch-name">LOADING LINEUP…</h1>
+            <p id="now-ch-desc"></p>
+          </div>
+          <button id="now-fav" class="fav-star" aria-label="Toggle favorite">☆</button>
+        </div>
+
+        <div id="now-program">
+          <div class="now-kicker">
+            <span class="on-air-dot" aria-hidden="true"></span>
+            <span id="now-kind-label">ON AIR NOW</span>
+            <span id="now-remaining"></span>
+          </div>
+          <div id="now-title">—</div>
+          <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
+          <div id="now-telemetry"></div>
+        </div>
+
+        <div id="now-upcoming">
+          <div class="upcoming-label">UP NEXT</div>
+          <ul id="upcoming-list"></ul>
+        </div>
+
+        <div id="now-actions">
+          <button id="btn-watch-full" class="act-btn act-primary">WATCH FULL</button>
+          <button id="btn-ch-down" class="act-btn">CH −</button>
+          <button id="btn-ch-up" class="act-btn">CH +</button>
+          <button id="btn-mute" class="act-btn">MUTE</button>
+          <button id="btn-crt" class="act-btn active">CRT</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom Prevue-Style Cable Guide Grid (Guide Mode) -->
+    <main id="guide-grid-wrap">
+      <div id="guide-col-head">
+        <span class="col-ch">CHANNEL</span>
+        <span class="col-now">ON AIR NOW</span>
+        <span class="col-next">UP NEXT</span>
+        <span class="col-fav">★</span>
+      </div>
+      <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>
+      <ol id="guide-list" aria-label="Channel guide"></ol>
+    </main>
+  </div>
+
+  <!-- Settings & Proxy Sheet -->
+  <div id="settings-sheet" hidden>
+    <div id="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <h2 id="settings-title">SPELUNKR · TESLA SETTINGS</h2>
+
+      <div class="setting-row">
+        <label for="proxy-input">Proxy Base URL (leave blank for built-in Cloudflare Pages <code>/api</code>)</label>
+        <input id="proxy-input" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off" />
+        <p class="setting-hint">
+          Built-in <code>/api/*</code> works automatically on Cloudflare Pages or local dev. If hosting statically on GitHub Pages, deploy <code>worker/spelunkr-proxy.js</code> and paste its URL here.
+        </p>
+      </div>
+
+      <div class="setting-row">
+        <button id="btn-gen-link" class="act-btn">Generate Car Wiring Link</button>
+        <div id="wiring-wrap" hidden>
+          <input id="wiring-url" type="text" readonly />
+          <button id="btn-copy-link" class="act-btn act-primary">COPY</button>
+        </div>
+      </div>
+
+      <div class="setting-row setting-toggles">
+        <label class="toggle-chip">
+          <input type="checkbox" id="set-crt" checked />
+          <span>CRT Scanlines</span>
+        </label>
+        <label class="toggle-chip">
+          <input type="checkbox" id="set-hud" />
+          <span>Show WASM / PLL HUD</span>
+        </label>
+      </div>
+
+      <p class="credits">
+        Unofficial Tesla client for <strong>spelunkr.tv</strong>. Synchronized broadcast schedules by Spelunkr; archival video hosted by the <strong>Internet Archive</strong>. Video decoded directly via WebAssembly H.264 → WebGL2.
+      </p>
+
+      <div id="settings-actions">
+        <button id="btn-settings-cancel" class="act-btn">CLOSE</button>
+        <button id="btn-settings-save" class="act-btn act-primary">SAVE &amp; RELOAD</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

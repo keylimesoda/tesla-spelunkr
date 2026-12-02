@@ -1,0 +1,104 @@
+name: build-deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-deploy.yml"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+      - "wrangler.toml"
+      - "src/**"
+      - "public/**"
+      - "functions/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tesla-spelunkr
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Type-check app
+        run: npx tsc --noEmit
+
+      - name: Build Vite app
+        run: npm run build
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: "6.0.5"
+          actions-cache-folder: "cache-emsdk"
+
+      - name: Install libav build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson pkg-config
+
+      - name: Fetch pinned libav.js
+        run: |
+          git clone https://github.com/Yahweasel/libav.js.git libavjs
+          cd libavjs
+          git checkout c05a676d16c1068cce6115594858c50a7ecad4b8
+
+      - name: Create H.264 MP4 decoder variant
+        working-directory: libavjs
+        run: |
+          cd configs
+          ./mkconfig.js h264-mp4 '["avformat","avcodec","parser-h264","decoder-h264"]'
+
+      - name: Build -O3 SIMD128 H.264 WebAssembly target
+        working-directory: libavjs
+        run: |
+          make -j2 \
+            OPTFLAGS="-O3 -msimd128" \
+            dist/libav-6.10.9.0-h264-mp4.js \
+            dist/libav-6.10.9.0-h264-mp4.wasm.js
+          test -f dist/libav-6.10.9.0-h264-mp4.wasm.wasm
+
+      - name: Assemble deployable site bundle (dist + WASM + Cloudflare Pages Functions)
+        run: |
+          rm -rf publish
+          mkdir -p publish/libav-h264
+          cp -a dist/. publish/
+          cp libavjs/dist/libav-6.10.9.0-h264-mp4.js publish/libav-h264/
+          cp libavjs/dist/libav-6.10.9.0-h264-mp4.wasm.js publish/libav-h264/
+          cp libavjs/dist/libav-6.10.9.0-h264-mp4.wasm.wasm publish/libav-h264/
+          cp -a functions publish/functions
+
+      - name: Deploy directly to Cloudflare Pages (if secrets configured)
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy publish --project-name=tesla-spelunkr --branch=main
+
+      - name: Publish ready-to-serve deploy branch (for Cloudflare Pages & GitHub Pages)
+        run: |
+          git fetch origin deploy || true
+          git checkout --orphan deploy-tmp
+          git rm -rf . || true
+          cp -a publish/. .
+          rm -rf publish dist libavjs node_modules cache-emsdk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "build: publish tesla-spelunkr bundle + -O3 SIMD WASM"
+          git push --force origin HEAD:deploy
