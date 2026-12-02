@@ -726,8 +726,8 @@ class YuvRenderer {
   }
 
   render(frame: any): void {
-    if (frame.format !== 0) {
-      throw new Error(`Unsupported pixel format ${frame.format} (expected YUV420P)`);
+    if (frame.format !== 0 && frame.format !== 12) {
+      throw new Error(`Unsupported pixel format ${frame.format} (expected YUV420P/YUVJ420P)`);
     }
 
     const width = frame.width as number;
@@ -1025,11 +1025,14 @@ export class WasmMp4Player {
     const audioTrack = index.audio;
 
     let videoIdx = findKeyframeAtOrBefore(videoTrack, targetStartSec);
-    let audioIdx = audioTrack ? findAudioSampleAtOrAfter(audioTrack, Math.max(0, targetStartSec - 0.1)) : 0;
+    const actualStartSec = videoIdx < videoTrack.count ? videoTrack.ptsSec[videoIdx] : targetStartSec;
+    let audioIdx = audioTrack ? findAudioSampleAtOrAfter(audioTrack, Math.max(0, actualStartSec - 0.05)) : 0;
 
-    // Prefetch the initial media chunk immediately
+    // Prefetch the initial 2 media blocks immediately for fast startup
     if (videoIdx < videoTrack.count) {
-      reader.prefetch(videoTrack.offsets[videoIdx]);
+      const startByte = videoTrack.offsets[videoIdx];
+      reader.prefetch(startByte);
+      reader.prefetch(startByte + 512 * 1024);
     }
 
     const keySet = new Set<number>();
@@ -1038,8 +1041,8 @@ export class WasmMp4Player {
     }
 
     const seekLabel =
-      targetStartSec > 1
-        ? `Seeking to ${Math.floor(targetStartSec / 60)}:${String(Math.floor(targetStartSec % 60)).padStart(2, "0")}…`
+      actualStartSec > 1
+        ? `Tuning ${Math.floor(actualStartSec / 60)}:${String(Math.floor(actualStartSec % 60)).padStart(2, "0")}…`
         : "Tuning stream…";
     emit({ phase: "seeking", backend: this.renderer.backend, message: seekLabel });
 
@@ -1048,7 +1051,6 @@ export class WasmMp4Player {
     let presentedFrames = 0;
     let droppedFrames = 0;
     let heldFrames = 0;
-    let startupSkipped = 0;
     let decodeMs = 0;
     let lastMediaSeconds: number | null = null;
     let estimatedFrameMs = 1000 / 29.97;
@@ -1105,7 +1107,7 @@ export class WasmMp4Player {
         const headMediaSeconds = frameQueue[0].mediaSeconds;
         const audioReady =
           !audioTrack ||
-          (headMediaSeconds !== null && this.audio?.readyForVideo(headMediaSeconds, 0.4));
+          (headMediaSeconds !== null && this.audio?.readyForVideo(headMediaSeconds, 0.35));
         const timedOut = now - syncWaitStartedAt >= 3500;
 
         if (audioReady || timedOut) {
@@ -1232,7 +1234,15 @@ export class WasmMp4Player {
         cadenceBudgetMs = Math.max(minRemainder, cadenceBudgetMs - effectiveFrameMs);
 
         const renderStart = performance.now();
-        this.renderer!.render(queued.frame);
+        try {
+          this.renderer!.render(queued.frame);
+        } catch (err) {
+          emit({
+            phase: "error",
+            message: `Render error: ${err instanceof Error ? err.message : String(err)}`,
+          });
+          return;
+        }
         const renderMs = performance.now() - renderStart;
         renderMsEma = renderMsEma ? renderMsEma * 0.9 + renderMs * 0.1 : renderMs;
         presentedFrames++;
@@ -1280,7 +1290,7 @@ export class WasmMp4Player {
             audioDiscardedMs: a?.discardedMs ?? 0,
             cachedBlocks: reader.cachedBlockCount,
             mediaSeconds: queued.mediaSeconds ?? undefined,
-            message: `${this.renderer?.backend ?? "GL"} · ${queued.frame.width}×${queued.frame.height} · ${displayFps.toFixed(1)} fps (dec ${decodeFps.toFixed(0)}) · render ${renderMsEma.toFixed(1)}ms · AV ${avDriftEma >= 0 ? "+" : ""}${avDriftEma.toFixed(0)}ms · drop ${droppedFrames} · buf ${reader.cachedBlockCount}×2MB · ${this.audio?.status ?? "muted"}`,
+            message: `${this.renderer?.backend ?? "GL"} · ${queued.frame.width}×${queued.frame.height} · ${displayFps.toFixed(1)} fps (dec ${decodeFps.toFixed(0)}) · render ${renderMsEma.toFixed(1)}ms · AV ${avDriftEma >= 0 ? "+" : ""}${avDriftEma.toFixed(0)}ms · drop ${droppedFrames} · buf ${reader.cachedBlockCount}×512K · ${this.audio?.status ?? "muted"}`,
           });
         }
       }
@@ -1306,12 +1316,6 @@ export class WasmMp4Player {
         const tbDen = decoded.time_base_den || TIMEBASE_DEN;
         const mediaSeconds = ptsTicks !== null && tbDen ? (ptsTicks * tbNum) / tbDen : null;
 
-        // Skip GOP pre-roll frames prior to the exact live broadcast offset
-        if (mediaSeconds !== null && targetStartSec > 0 && mediaSeconds < targetStartSec - 0.04) {
-          startupSkipped++;
-          continue;
-        }
-
         if (mediaSeconds !== null && Number.isFinite(mediaSeconds)) {
           if (lastMediaSeconds !== null) {
             const deltaMs = (mediaSeconds - lastMediaSeconds) * 1000;
@@ -1334,10 +1338,15 @@ export class WasmMp4Player {
       }
       if (generation !== this.generation || signal.aborted) break;
 
+      let didWork = false;
+
       // 1. Keep WebCodecs AAC fed (~1.0s ahead of current playback or preroll)
       if (audioTrack && this.audio && audioIdx < audioTrack.count) {
         const audioAhead = this.audio.bufferedAheadSeconds;
-        const needsPreroll = syncState === "waiting" && !this.audio.readyForVideo(targetStartSec, 0.55);
+        const needsPreroll =
+          syncState === "waiting" &&
+          !this.audio.readyForVideo(actualStartSec, 0.5) &&
+          this.audio.decoderQueueSize < 32;
         const needsMoreAudio =
           needsPreroll || (syncState !== "waiting" && audioAhead < 1.0 && this.audio.decoderQueueSize < 24);
 
@@ -1354,18 +1363,15 @@ export class WasmMp4Player {
             audioIdx++;
             fed++;
           }
-          continue;
+          didWork = true;
         }
       }
 
-      // 2. Decode H.264 video in small batches (8 during GOP seek lead-in, 3 during normal playback)
+      // 2. Decode H.264 video in small 3-packet batches
       if (videoIdx < videoTrack.count && frameQueue.length < 10) {
-        const seekingLeadIn =
-          frameQueue.length === 0 && videoTrack.ptsSec[videoIdx] < targetStartSec - 0.04;
-        const batchSize = seekingLeadIn ? 8 : 3;
         const batch: any[] = [];
 
-        for (let b = 0; b < batchSize && videoIdx < videoTrack.count; b++) {
+        for (let b = 0; b < 3 && videoIdx < videoTrack.count; b++) {
           const off = videoTrack.offsets[videoIdx];
           const sz = videoTrack.sizes[videoIdx];
           const ptsSec = videoTrack.ptsSec[videoIdx];
@@ -1404,14 +1410,7 @@ export class WasmMp4Player {
           decodeMs += performance.now() - decodeStart;
           if (generation !== this.generation || signal.aborted) break;
           enqueueDecoded(frames);
-          if (seekingLeadIn && startupSkipped > 0 && startupSkipped % 24 === 0) {
-            emit({
-              phase: "seeking",
-              backend: this.renderer.backend,
-              message: `${seekLabel} (${startupSkipped} lead-in frames)`,
-            });
-          }
-          continue;
+          didWork = true;
         }
       }
 
@@ -1433,7 +1432,9 @@ export class WasmMp4Player {
         if (!frameQueue.length) break;
       }
 
-      await waitForWork(40);
+      if (!didWork) {
+        await waitForWork(40);
+      }
     }
   }
 }
