@@ -1017,6 +1017,11 @@ export class WasmMp4Player {
     return !!this.sharedAudioContext && this.sharedAudioContext.state === "suspended";
   }
 
+  /** True only when browser autoplay policy is holding Web Audio suspended (not when user paused or muted). */
+  get needsAudioUnlock(): boolean {
+    return !this.isPaused && !this.isMuted && this.isAudioSuspended;
+  }
+
   get paused(): boolean {
     return this.isPaused;
   }

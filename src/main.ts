@@ -48,7 +48,6 @@ const els = {
   osdAspect: $<HTMLButtonElement>("#osd-aspect"),
   osdHudBtn: $<HTMLButtonElement>("#osd-hud-btn"),
   osdFullscreen: $<HTMLButtonElement>("#osd-fullscreen"),
-  soundUnlockPill: $<HTMLButtonElement>("#sound-unlock-pill"),
   previewExpandHint: $<HTMLButtonElement>("#preview-expand-hint"),
   nowDial: $<HTMLElement>("#now-dial"),
   nowChName: $<HTMLElement>("#now-ch-name"),
@@ -59,6 +58,7 @@ const els = {
   nowTitle: $<HTMLElement>("#now-title"),
   nowProgressFill: $<HTMLElement>("#now-progress-fill"),
   nowTelemetry: $<HTMLElement>("#now-telemetry"),
+  upNextChLabel: $<HTMLElement>("#up-next-ch-label"),
   upcomingList: $<HTMLUListElement>("#upcoming-list"),
   btnWatchFull: $<HTMLButtonElement>("#btn-watch-full"),
   btnChDown: $<HTMLButtonElement>("#btn-ch-down"),
@@ -171,14 +171,21 @@ function setViewMode(mode: "guide" | "watch"): void {
   document.body.classList.toggle("mode-guide", mode === "guide");
   document.body.classList.toggle("mode-watch", mode === "watch");
   if (mode === "watch") {
+    els.zapOsd.hidden = true;
     showOsdTemporarily();
   } else {
     clearTimeout(osdTimer);
+    els.zapOsd.hidden = true;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
   }
+  syncControlButtons();
 }
 
 function showOsdTemporarily(): void {
   els.watchOsd.classList.add("visible");
+  els.zapOsd.hidden = true;
   clearTimeout(osdTimer);
   osdTimer = window.setTimeout(() => {
     if (viewMode === "watch" && !player.paused) {
@@ -188,7 +195,7 @@ function showOsdTemporarily(): void {
 }
 
 function flashZapBanner(ch: SpelunkrChannel): void {
-  if (viewMode !== "watch") return;
+  if (viewMode !== "watch" || els.watchOsd.classList.contains("visible")) return;
   els.zapNum.textContent = `CH ${dialText(ch)}`;
   els.zapName.textContent = ch.name;
   els.zapOsd.hidden = false;
@@ -198,22 +205,34 @@ function flashZapBanner(ch: SpelunkrChannel): void {
   }, 2600);
 }
 
-function syncSoundUnlockBadge(): void {
-  els.soundUnlockPill.hidden = !player.isAudioSuspended || player.muted;
-}
-
 player.onAudioStateChange(() => {
-  syncSoundUnlockBadge();
+  syncControlButtons();
 });
 
 function syncControlButtons(): void {
+  const needsUnlock = player.needsAudioUnlock;
   const muted = player.muted;
-  els.btnMute.textContent = muted ? "MUTED" : "SOUND";
-  els.btnMute.classList.toggle("active", !muted);
-  els.osdMute.textContent = muted ? "MUTED" : "SOUND ON";
-  els.osdMute.classList.toggle("active", !muted);
 
-  els.osdPlay.textContent = player.paused ? "PLAY" : "PAUSE";
+  if (needsUnlock) {
+    els.btnMute.textContent = "🔇 SOUND OFF";
+    els.btnMute.title = "Browser paused audio — tap to enable sound";
+    els.osdMute.textContent = "🔇 TAP SOUND";
+  } else if (muted) {
+    els.btnMute.textContent = "🔇 MUTED";
+    els.btnMute.title = "Unmute sound";
+    els.osdMute.textContent = "🔇 MUTED";
+  } else {
+    els.btnMute.textContent = "🔊 SOUND";
+    els.btnMute.title = "Mute sound";
+    els.osdMute.textContent = "🔊 SOUND";
+  }
+
+  els.btnMute.classList.toggle("needs-unlock", needsUnlock);
+  els.btnMute.classList.toggle("active", !needsUnlock && !muted);
+  els.osdMute.classList.toggle("needs-unlock", needsUnlock);
+  els.osdMute.classList.toggle("active", !needsUnlock && !muted);
+
+  els.osdPlay.textContent = player.paused ? "▶ PLAY" : "PAUSE";
 
   els.btnCrt.classList.toggle("active", crtEnabled);
   els.osdCrt.classList.toggle("active", crtEnabled);
@@ -228,21 +247,30 @@ function syncControlButtons(): void {
   els.nowTelemetry.hidden = !hudEnabled;
   els.setHud.checked = hudEnabled;
 
+  els.osdFullscreen.hidden = !document.fullscreenEnabled;
+  if (document.fullscreenEnabled) {
+    const isFs = !!document.fullscreenElement;
+    els.osdFullscreen.textContent = isFs ? "✕ EXIT FULL" : "⛶ FULL";
+    els.osdFullscreen.classList.toggle("active", isFs);
+  }
+
   if (currentChannel) {
     const isFav = favorites.has(currentChannel.id);
     els.nowFav.textContent = isFav ? "★" : "☆";
     els.nowFav.classList.toggle("is-fav", isFav);
   }
-  syncSoundUnlockBadge();
 }
 
 // --- Now Playing & Guide Rendering ---
+let lastUpcomingKey = "";
+
 function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | null): void {
   const dial = dialText(ch);
   els.nowDial.textContent = dial;
   els.nowDial.style.setProperty("--ch-color", ch.color || "#ff6f00");
   els.nowChName.textContent = `${ch.emoji ? `${ch.emoji} ` : ""}${ch.name}`;
   els.nowChDesc.textContent = ch.description;
+  els.upNextChLabel.textContent = `CH ${dial} · ${ch.name}`;
 
   els.osdChannelPill.style.setProperty("--ch-color", ch.color || "#ff6f00");
   els.osdDial.textContent = dial;
@@ -256,7 +284,10 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
     els.nowRemaining.textContent = "";
     els.nowProgressFill.style.width = "0%";
     els.osdProgressFill.style.width = "0%";
-    els.upcomingList.replaceChildren();
+    if (lastUpcomingKey !== "") {
+      lastUpcomingKey = "";
+      els.upcomingList.replaceChildren();
+    }
     return;
   }
 
@@ -283,17 +314,24 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
   els.osdMeta.textContent = `${kindLabel} · ${formatRemaining(airing.remaining)}`;
   els.osdProgressFill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
 
-  const upcoming = schedule.upcoming(now, 2);
-  const frag = document.createDocumentFragment();
-  for (const up of upcoming) {
-    const li = document.createElement("li");
-    const timeSpan = document.createElement("span");
-    timeSpan.className = "up-time";
-    timeSpan.textContent = formatClock(up.startMs);
-    li.append(timeSpan, document.createTextNode(up.title));
-    frag.append(li);
+  const upcoming = schedule.upcoming(now, 5);
+  const upcomingKey = `${ch.id}|${upcoming.map((u) => `${u.startMs}:${u.title}`).join("|")}`;
+  if (upcomingKey !== lastUpcomingKey) {
+    lastUpcomingKey = upcomingKey;
+    const frag = document.createDocumentFragment();
+    for (const up of upcoming) {
+      const li = document.createElement("li");
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "up-time";
+      timeSpan.textContent = formatClock(up.startMs);
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "up-title";
+      titleSpan.textContent = up.title;
+      li.append(timeSpan, titleSpan);
+      frag.append(li);
+    }
+    els.upcomingList.replaceChildren(frag);
   }
-  els.upcomingList.replaceChildren(frag);
 }
 
 function updateBumpOverlay(airing: Airing, ch: SpelunkrChannel): void {
@@ -309,9 +347,56 @@ function updateBumpOverlay(airing: Airing, ch: SpelunkrChannel): void {
   }
 }
 
-function renderGuideList(): void {
+type GuideRowRefs = {
+  li: HTMLLIElement;
+  nowTitle: HTMLSpanElement;
+  bar: HTMLDivElement;
+  barFill: HTMLDivElement;
+  rem: HTMLSpanElement;
+  nextInline: HTMLSpanElement;
+  nextTime: HTMLSpanElement;
+  nextTitleNode: Text;
+  favBtn: HTMLButtonElement;
+};
+
+const guideRowCache = new Map<string, GuideRowRefs>();
+let renderedChannelOrderKey = "";
+
+function updateGuideRowContent(refs: GuideRowRefs, ch: SpelunkrChannel, now: number): void {
+  const isActive = currentChannel?.id === ch.id;
+  refs.li.classList.toggle("is-active", isActive);
+
+  const sched = schedules.get(ch.id);
+  const airing = sched ? sched.airing(now) : null;
+  const up = sched ? sched.upcoming(now, 1)[0] : null;
+
+  refs.nowTitle.textContent = airing ? airing.title : "Loading schedule…";
+
+  if (airing) {
+    refs.bar.hidden = false;
+    refs.barFill.style.width = `${(airing.progress * 100).toFixed(0)}%`;
+    refs.rem.hidden = false;
+    refs.rem.textContent = formatRemaining(airing.remaining);
+  } else {
+    refs.bar.hidden = true;
+    refs.rem.hidden = true;
+  }
+
+  if (up) {
+    refs.nextInline.hidden = false;
+    refs.nextTime.textContent = `· ${formatClock(up.startMs)}`;
+    refs.nextTitleNode.nodeValue = up.title;
+  } else {
+    refs.nextInline.hidden = true;
+  }
+
+  const isFav = favorites.has(ch.id);
+  refs.favBtn.classList.toggle("is-fav", isFav);
+  refs.favBtn.textContent = isFav ? "★" : "☆";
+}
+
+function renderGuideList(scrollActiveIntoView = false): void {
   const list = visibleChannels();
-  const frag = document.createDocumentFragment();
   const now = Date.now();
 
   if (!list.length) {
@@ -321,19 +406,33 @@ function renderGuideList(): void {
         ? "No favorite channels yet — tap ★ on any channel to pin it here."
         : "No channels in this category.";
     els.guideList.replaceChildren();
+    guideRowCache.clear();
+    renderedChannelOrderKey = "";
     return;
   }
 
   els.guideStatus.hidden = true;
+  const orderKey = list.map((c) => c.id).join(",");
+
+  // Fast in-place update when channel list hasn't changed (prevents dropped taps & scroll jank during hydration)
+  if (orderKey === renderedChannelOrderKey && guideRowCache.size === list.length) {
+    for (const ch of list) {
+      const refs = guideRowCache.get(ch.id);
+      if (refs) updateGuideRowContent(refs, ch, now);
+    }
+    if (scrollActiveIntoView && currentChannel) {
+      guideRowCache.get(currentChannel.id)?.li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  guideRowCache.clear();
 
   for (const ch of list) {
     const li = document.createElement("li");
-    li.className = "guide-row" + (currentChannel?.id === ch.id ? " is-active" : "");
+    li.className = "guide-row";
     li.dataset.id = ch.id;
-
-    const sched = schedules.get(ch.id);
-    const airing = sched ? sched.airing(now) : null;
-    const up = sched ? sched.upcoming(now, 1)[0] : null;
 
     // Channel cell
     const chCell = document.createElement("div");
@@ -358,39 +457,29 @@ function renderGuideList(): void {
     nowCell.className = "row-now";
     const nowTitle = document.createElement("span");
     nowTitle.className = "row-prog-title";
-    nowTitle.textContent = airing ? airing.title : "Loading schedule…";
     const nowSub = document.createElement("div");
     nowSub.className = "row-prog-sub";
-    if (airing) {
-      const bar = document.createElement("div");
-      bar.className = "row-bar";
-      const fill = document.createElement("div");
-      fill.className = "row-bar-fill";
-      fill.style.width = `${(airing.progress * 100).toFixed(0)}%`;
-      bar.append(fill);
-      const rem = document.createElement("span");
-      rem.className = "row-rem";
-      rem.textContent = formatRemaining(airing.remaining);
-      nowSub.append(bar, rem);
-    }
-    if (up) {
-      const nextInline = document.createElement("span");
-      nextInline.className = "row-next-inline";
-      const nextTime = document.createElement("span");
-      nextTime.className = "row-next-time";
-      nextTime.textContent = `· ${formatClock(up.startMs)}`;
-      nextInline.append(nextTime, document.createTextNode(up.title));
-      nowSub.append(nextInline);
-    }
+    const bar = document.createElement("div");
+    bar.className = "row-bar";
+    const barFill = document.createElement("div");
+    barFill.className = "row-bar-fill";
+    bar.append(barFill);
+    const rem = document.createElement("span");
+    rem.className = "row-rem";
+    const nextInline = document.createElement("span");
+    nextInline.className = "row-next-inline";
+    const nextTime = document.createElement("span");
+    nextTime.className = "row-next-time";
+    const nextTitleNode = document.createTextNode("");
+    nextInline.append(nextTime, nextTitleNode);
+    nowSub.append(bar, rem, nextInline);
     nowCell.append(nowTitle, nowSub);
 
     // Favorite button cell
     const favCell = document.createElement("div");
     favCell.className = "row-fav-cell";
     const favBtn = document.createElement("button");
-    const isFav = favorites.has(ch.id);
-    favBtn.className = "fav-star" + (isFav ? " is-fav" : "");
-    favBtn.textContent = isFav ? "★" : "☆";
+    favBtn.className = "fav-star";
     favBtn.setAttribute("aria-label", `Favorite ${ch.name}`);
     favBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -407,10 +496,17 @@ function renderGuideList(): void {
       }
     });
 
+    const refs: GuideRowRefs = { li, nowTitle, bar, barFill, rem, nextInline, nextTime, nextTitleNode, favBtn };
+    updateGuideRowContent(refs, ch, now);
+    guideRowCache.set(ch.id, refs);
     frag.append(li);
   }
 
+  renderedChannelOrderKey = orderKey;
   els.guideList.replaceChildren(frag);
+  if (scrollActiveIntoView && currentChannel) {
+    guideRowCache.get(currentChannel.id)?.li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 }
 
 function toggleFavorite(channelId: string): void {
@@ -510,7 +606,7 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
 
   if (showZap) flashZapBanner(ch);
   updateNowPlayingUi(ch, null);
-  renderGuideList();
+  renderGuideList(showZap);
 
   try {
     const schedule = await client.loadSchedule(ch);
@@ -586,25 +682,22 @@ setInterval(() => {
 
 // --- Global User-Gesture Audio Unlock ---
 // Browsers block Web Audio on initial page load until a tap/click/keypress.
-// Unlock our shared AudioContext synchronously on the very first interaction anywhere.
+// Unlock our shared AudioContext synchronously on the very first interaction anywhere,
+// and remember the timestamp so clicking the glowing SOUND OFF button enables sound
+// rather than immediately toggling it to muted on the following click event.
+let unlockedByGestureAt = 0;
 const unlockOnGesture = () => {
+  if (player.needsAudioUnlock) {
+    unlockedByGestureAt = performance.now();
+  }
   player.unlockAudio();
   bumpAudio.unlock();
-  syncSoundUnlockBadge();
+  syncControlButtons();
 };
 window.addEventListener("pointerdown", unlockOnGesture, { capture: true, passive: true });
 window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: true });
 
 // --- Event Wiring ---
-els.soundUnlockPill.addEventListener("click", (e) => {
-  e.stopPropagation();
-  player.setMuted(false);
-  bumpAudio.setMuted(false);
-  player.unlockAudio();
-  bumpAudio.unlock();
-  syncControlButtons();
-});
-
 els.categoryTabs.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".cat-btn");
   if (!btn) return;
@@ -612,7 +705,7 @@ els.categoryTabs.addEventListener("click", (e) => {
   for (const el of els.categoryTabs.querySelectorAll(".cat-btn")) {
     el.classList.toggle("active", el === btn);
   }
-  renderGuideList();
+  renderGuideList(true);
 });
 
 els.tvShell.addEventListener("click", (e) => {
@@ -629,9 +722,25 @@ els.tvShell.addEventListener("click", (e) => {
   }
 });
 
-els.previewExpandHint.addEventListener("click", () => setViewMode("watch"));
+// Reveal Watch Mode OSD gently on desktop mouse movement so exit & controls are always discoverable
+let lastMouseOsdAt = 0;
+els.tvShell.addEventListener("pointermove", (e) => {
+  if (viewMode !== "watch" || e.pointerType !== "mouse") return;
+  const now = performance.now();
+  if (now - lastMouseOsdAt < 400) return;
+  lastMouseOsdAt = now;
+  showOsdTemporarily();
+});
+
+els.previewExpandHint.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setViewMode("watch");
+});
 els.btnWatchFull.addEventListener("click", () => setViewMode("watch"));
-els.osdGuide.addEventListener("click", () => setViewMode("guide"));
+els.osdGuide.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setViewMode("guide");
+});
 
 els.btnChDown.addEventListener("click", () => surfChannel(-1));
 els.btnChUp.addEventListener("click", () => surfChannel(1));
@@ -649,6 +758,15 @@ els.nowFav.addEventListener("click", () => {
 });
 
 const toggleMute = () => {
+  if (player.needsAudioUnlock || performance.now() - unlockedByGestureAt < 450) {
+    unlockedByGestureAt = 0;
+    player.setMuted(false);
+    bumpAudio.setMuted(false);
+    player.unlockAudio();
+    bumpAudio.unlock();
+    syncControlButtons();
+    return;
+  }
   const nextMuted = !player.muted;
   player.setMuted(nextMuted);
   bumpAudio.setMuted(nextMuted);
@@ -700,9 +818,16 @@ els.osdFullscreen.addEventListener("click", () => {
   showOsdTemporarily();
 });
 
+document.addEventListener("fullscreenchange", () => {
+  syncControlButtons();
+});
+
 // Keyboard shortcuts (handy for desktop testing & steering/bluetooth remotes)
 window.addEventListener("keydown", (e) => {
-  if (!els.settingsSheet.hidden) return;
+  if (!els.settingsSheet.hidden) {
+    if (e.key === "Escape") closeSettings();
+    return;
+  }
   if (e.key === "ArrowUp" || e.key === "PageUp") {
     e.preventDefault();
     surfChannel(-1);
@@ -711,7 +836,9 @@ window.addEventListener("keydown", (e) => {
     surfChannel(1);
   } else if (e.key === "m" || e.key === "M") {
     toggleMute();
-  } else if (e.key === "g" || e.key === "G" || e.key === "Escape") {
+  } else if (e.key === "Escape") {
+    if (viewMode === "watch") setViewMode("guide");
+  } else if (e.key === "g" || e.key === "G") {
     setViewMode(viewMode === "watch" ? "guide" : "watch");
   } else if (e.key === " ") {
     e.preventDefault();
