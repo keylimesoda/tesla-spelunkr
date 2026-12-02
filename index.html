@@ -108,54 +108,47 @@
           <button id="preview-expand-hint" aria-label="Watch full screen" title="Watch full screen">⤢</button>
         </div>
 
-        <!-- Guide Mode Left-Column Now Playing & Controls Card -->
+        <!-- Compact Inline Now Playing & Controls Strip (beside CRT preview) -->
         <aside id="now-panel" aria-label="Now playing">
           <div id="now-header">
             <span id="now-dial">--</span>
-            <div id="now-ch-wrap">
-              <h1 id="now-ch-name">LOADING LINEUP…</h1>
-              <p id="now-ch-desc"></p>
-            </div>
+            <h1 id="now-ch-name">LOADING LINEUP…</h1>
             <button id="now-fav" class="fav-star" aria-label="Toggle favorite">☆</button>
+            <div class="now-kicker">
+              <span class="on-air-dot" aria-hidden="true"></span>
+              <span id="now-kind-label">ON AIR</span>
+              <span id="now-remaining"></span>
+            </div>
           </div>
 
           <div id="now-program">
-            <div class="now-kicker">
-              <span class="on-air-dot" aria-hidden="true"></span>
-              <span id="now-kind-label">ON AIR NOW</span>
-              <span id="now-remaining"></span>
+            <div id="now-prog-row">
+              <div id="now-title">—</div>
+              <div id="now-next-wrap" hidden>
+                <span class="upcoming-label">NEXT</span>
+                <span id="now-next-text"></span>
+              </div>
             </div>
-            <div id="now-title">—</div>
             <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
             <div id="now-telemetry" hidden></div>
           </div>
 
           <div id="now-actions">
-            <button id="btn-watch-full" class="act-btn act-primary">▶ WATCH FULL SCREEN</button>
-            <div class="act-row-sub">
-              <button id="btn-ch-down" class="act-btn">CH −</button>
-              <button id="btn-ch-up" class="act-btn">CH +</button>
-              <button id="btn-mute" class="act-btn">🔊 SOUND</button>
-              <button id="btn-crt" class="act-btn active">CRT</button>
-            </div>
+            <button id="btn-watch-full" class="act-btn act-primary">▶ FULL SCREEN</button>
+            <button id="btn-ch-down" class="act-btn">CH −</button>
+            <button id="btn-ch-up" class="act-btn">CH +</button>
+            <button id="btn-mute" class="act-btn">🔊 SOUND</button>
+            <button id="btn-crt" class="act-btn active">CRT</button>
           </div>
         </aside>
-
-        <!-- Dedicated Up Next Schedule Card (fills remaining left-column height cleanly on any screen) -->
-        <section id="up-next-card" aria-label="Upcoming schedule">
-          <div class="up-next-head">
-            <span class="upcoming-label">UP NEXT</span>
-            <span id="up-next-ch-label"></span>
-          </div>
-          <ul id="upcoming-list"></ul>
-        </section>
       </section>
 
-      <!-- Full-Height Prevue-Style Cable Guide Grid (Right Column in Guide Mode) -->
+      <!-- Full-Width Prevue-Style Cable Guide Grid (Bottom ~80% of screen) -->
       <main id="guide-grid-wrap">
         <div id="guide-col-head">
           <span class="col-ch">CHANNEL</span>
-          <span class="col-now">ON AIR NOW &amp; UP NEXT</span>
+          <span class="col-now">ON AIR NOW</span>
+          <span class="col-next">UP NEXT</span>
           <span class="col-fav">★</span>
         </div>
         <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>

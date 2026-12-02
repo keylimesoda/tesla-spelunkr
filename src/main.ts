@@ -51,15 +51,14 @@ const els = {
   previewExpandHint: $<HTMLButtonElement>("#preview-expand-hint"),
   nowDial: $<HTMLElement>("#now-dial"),
   nowChName: $<HTMLElement>("#now-ch-name"),
-  nowChDesc: $<HTMLElement>("#now-ch-desc"),
   nowFav: $<HTMLButtonElement>("#now-fav"),
   nowKindLabel: $<HTMLElement>("#now-kind-label"),
   nowRemaining: $<HTMLElement>("#now-remaining"),
   nowTitle: $<HTMLElement>("#now-title"),
+  nowNextWrap: $<HTMLElement>("#now-next-wrap"),
+  nowNextText: $<HTMLElement>("#now-next-text"),
   nowProgressFill: $<HTMLElement>("#now-progress-fill"),
   nowTelemetry: $<HTMLElement>("#now-telemetry"),
-  upNextChLabel: $<HTMLElement>("#up-next-ch-label"),
-  upcomingList: $<HTMLUListElement>("#upcoming-list"),
   btnWatchFull: $<HTMLButtonElement>("#btn-watch-full"),
   btnChDown: $<HTMLButtonElement>("#btn-ch-down"),
   btnChUp: $<HTMLButtonElement>("#btn-ch-up"),
@@ -262,15 +261,11 @@ function syncControlButtons(): void {
 }
 
 // --- Now Playing & Guide Rendering ---
-let lastUpcomingKey = "";
-
 function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | null): void {
   const dial = dialText(ch);
   els.nowDial.textContent = dial;
   els.nowDial.style.setProperty("--ch-color", ch.color || "#ff6f00");
   els.nowChName.textContent = `${ch.emoji ? `${ch.emoji} ` : ""}${ch.name}`;
-  els.nowChDesc.textContent = ch.description;
-  els.upNextChLabel.textContent = `CH ${dial} · ${ch.name}`;
 
   els.osdChannelPill.style.setProperty("--ch-color", ch.color || "#ff6f00");
   els.osdDial.textContent = dial;
@@ -284,10 +279,7 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
     els.nowRemaining.textContent = "";
     els.nowProgressFill.style.width = "0%";
     els.osdProgressFill.style.width = "0%";
-    if (lastUpcomingKey !== "") {
-      lastUpcomingKey = "";
-      els.upcomingList.replaceChildren();
-    }
+    els.nowNextWrap.hidden = true;
     return;
   }
 
@@ -298,12 +290,12 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
 
   const kindLabel =
     airing.kind === "video"
-      ? "ON AIR NOW"
+      ? "ON AIR"
       : airing.kind === "advertisement"
-        ? "ARCHIVE COMMERCIAL"
+        ? "COMMERCIAL"
         : airing.kind === "upNext"
           ? "UP NEXT"
-          : "STATION BREAK";
+          : "BREAK";
 
   els.nowKindLabel.textContent = kindLabel;
   els.nowTitle.textContent = fullTitle;
@@ -314,23 +306,12 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
   els.osdMeta.textContent = `${kindLabel} · ${formatRemaining(airing.remaining)}`;
   els.osdProgressFill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
 
-  const upcoming = schedule.upcoming(now, 5);
-  const upcomingKey = `${ch.id}|${upcoming.map((u) => `${u.startMs}:${u.title}`).join("|")}`;
-  if (upcomingKey !== lastUpcomingKey) {
-    lastUpcomingKey = upcomingKey;
-    const frag = document.createDocumentFragment();
-    for (const up of upcoming) {
-      const li = document.createElement("li");
-      const timeSpan = document.createElement("span");
-      timeSpan.className = "up-time";
-      timeSpan.textContent = formatClock(up.startMs);
-      const titleSpan = document.createElement("span");
-      titleSpan.className = "up-title";
-      titleSpan.textContent = up.title;
-      li.append(timeSpan, titleSpan);
-      frag.append(li);
-    }
-    els.upcomingList.replaceChildren(frag);
+  const nextUp = schedule.upcoming(now, 1)[0];
+  if (nextUp) {
+    els.nowNextWrap.hidden = false;
+    els.nowNextText.textContent = `${formatClock(nextUp.startMs)} ${nextUp.title}`;
+  } else {
+    els.nowNextWrap.hidden = true;
   }
 }
 
@@ -353,9 +334,8 @@ type GuideRowRefs = {
   bar: HTMLDivElement;
   barFill: HTMLDivElement;
   rem: HTMLSpanElement;
-  nextInline: HTMLSpanElement;
-  nextTime: HTMLSpanElement;
-  nextTitleNode: Text;
+  nextTitle: HTMLSpanElement;
+  nextSub: HTMLDivElement;
   favBtn: HTMLButtonElement;
 };
 
@@ -382,13 +362,8 @@ function updateGuideRowContent(refs: GuideRowRefs, ch: SpelunkrChannel, now: num
     refs.rem.hidden = true;
   }
 
-  if (up) {
-    refs.nextInline.hidden = false;
-    refs.nextTime.textContent = `· ${formatClock(up.startMs)}`;
-    refs.nextTitleNode.nodeValue = up.title;
-  } else {
-    refs.nextInline.hidden = true;
-  }
+  refs.nextTitle.textContent = up ? up.title : "—";
+  refs.nextSub.textContent = up ? formatClock(up.startMs) : "";
 
   const isFav = favorites.has(ch.id);
   refs.favBtn.classList.toggle("is-fav", isFav);
@@ -452,7 +427,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
     chMeta.append(chName, chCat);
     chCell.append(dial, chMeta);
 
-    // On Now + inline Up Next cell
+    // On Air Now cell
     const nowCell = document.createElement("div");
     nowCell.className = "row-now";
     const nowTitle = document.createElement("span");
@@ -466,14 +441,17 @@ function renderGuideList(scrollActiveIntoView = false): void {
     bar.append(barFill);
     const rem = document.createElement("span");
     rem.className = "row-rem";
-    const nextInline = document.createElement("span");
-    nextInline.className = "row-next-inline";
-    const nextTime = document.createElement("span");
-    nextTime.className = "row-next-time";
-    const nextTitleNode = document.createTextNode("");
-    nextInline.append(nextTime, nextTitleNode);
-    nowSub.append(bar, rem, nextInline);
+    nowSub.append(bar, rem);
     nowCell.append(nowTitle, nowSub);
+
+    // Up Next cell (full-width dedicated column)
+    const nextCell = document.createElement("div");
+    nextCell.className = "row-next";
+    const nextTitle = document.createElement("span");
+    nextTitle.className = "row-prog-title";
+    const nextSub = document.createElement("div");
+    nextSub.className = "row-prog-sub";
+    nextCell.append(nextTitle, nextSub);
 
     // Favorite button cell
     const favCell = document.createElement("div");
@@ -487,7 +465,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
     });
     favCell.append(favBtn);
 
-    li.append(chCell, nowCell, favCell);
+    li.append(chCell, nowCell, nextCell, favCell);
     li.addEventListener("click", () => {
       if (currentChannel?.id === ch.id) {
         setViewMode("watch");
@@ -496,7 +474,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
       }
     });
 
-    const refs: GuideRowRefs = { li, nowTitle, bar, barFill, rem, nextInline, nextTime, nextTitleNode, favBtn };
+    const refs: GuideRowRefs = { li, nowTitle, bar, barFill, rem, nextTitle, nextSub, favBtn };
     updateGuideRowContent(refs, ch, now);
     guideRowCache.set(ch.id, refs);
     frag.append(li);

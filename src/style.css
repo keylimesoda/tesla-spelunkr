@@ -167,11 +167,11 @@ body {
   background: rgba(248, 232, 94, 0.2);
 }
 
-/* ==================== 2-COLUMN TESLA LANDSCAPE WORKSPACE ==================== */
+/* ==================== TOP MINI-DECK + FULL-WIDTH GUIDE ==================== */
 
 #workspace {
-  display: grid;
-  grid-template-columns: clamp(355px, 36%, 435px) 1fr;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -179,26 +179,26 @@ body {
 
 #stage-deck {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 10px 10px 14px;
-  height: 100%;
-  min-height: 0;
-  border-right: 3px solid rgba(248, 232, 94, 0.42);
+  align-items: stretch;
+  gap: 12px;
+  padding: 8px 14px;
+  height: 136px;
+  flex-shrink: 0;
+  border-bottom: 3px solid rgba(248, 232, 94, 0.45);
   background: linear-gradient(180deg, rgba(16, 6, 52, 0.96) 0%, rgba(11, 4, 36, 0.98) 100%);
   overflow: hidden;
 }
 
 #tv-shell {
   position: relative;
-  width: 100%;
+  height: 100%;
+  width: auto;
   aspect-ratio: 16 / 9;
-  max-height: 44%;
   flex-shrink: 0;
   background: #000;
-  border-radius: 10px;
-  border: 3px solid rgba(248, 232, 94, 0.55);
-  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.9), 0 6px 20px rgba(0, 0, 0, 0.55);
+  border-radius: 9px;
+  border: 2.5px solid rgba(248, 232, 94, 0.58);
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.9), 0 4px 16px rgba(0, 0, 0, 0.55);
   overflow: hidden;
   cursor: pointer;
 }
@@ -332,77 +332,74 @@ body {
   max-width: 560px;
 }
 
-/* Now Playing Left-Column Panel */
+/* Compact Inline Now Playing & Controls Strip (beside CRT preview) */
 #now-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 11px 12px;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 12px;
   background: linear-gradient(180deg, #1d0c5c 0%, #13073d 100%);
   border: 2px solid var(--border-bevel-hi);
-  border-radius: 10px;
-  flex: 0 0 auto;
+  border-radius: 9px;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 #now-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 #now-dial {
   display: grid;
   place-items: center;
-  min-width: 54px;
-  height: 44px;
-  padding: 0 8px;
-  border-radius: 8px;
+  min-width: 40px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 6px;
   background: var(--ch-color, #ff6f00);
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 22px;
+  font-size: 16px;
   font-weight: 800;
-  text-shadow: 1px 2px 0 rgba(0, 0, 0, 0.55);
-  border: 2px solid rgba(255, 255, 255, 0.35);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
   flex-shrink: 0;
-}
-
-#now-ch-wrap {
-  flex: 1;
-  min-width: 0;
 }
 
 #now-ch-name {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--yellow);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 
-#now-ch-desc {
-  margin: 1px 0 0;
-  font-size: 14px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+#now-header .fav-star {
+  width: 30px;
+  height: 30px;
+  font-size: 17px;
+  border-radius: 6px;
 }
 
 .fav-star {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
   border-radius: 8px;
   border: 2px solid var(--border-bevel-hi);
   background: rgba(12, 4, 38, 0.72);
   color: var(--text-dim);
-  font-size: 24px;
+  font-size: 22px;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -413,49 +410,87 @@ body {
   background: rgba(248, 232, 94, 0.14);
 }
 
-#now-program {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 .now-kicker {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
+  margin-left: auto;
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--yellow);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .on-air-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--live-red);
   box-shadow: 0 0 8px var(--live-red);
 }
 
 #now-remaining {
-  margin-left: auto;
   color: var(--text-dim);
 }
 
+#now-program {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+#now-prog-row {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  min-width: 0;
+}
+
 #now-title {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
   color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#now-next-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 0 1 42%;
+  min-width: 0;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.upcoming-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--yellow);
+  letter-spacing: 0.1em;
+  flex-shrink: 0;
+}
+
+#now-next-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 #now-progress-bar {
   width: 100%;
-  height: 7px;
-  border-radius: 4px;
+  height: 5px;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
@@ -469,46 +504,34 @@ body {
 
 #now-telemetry {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-height: 14px;
 }
 
 #now-actions {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 7px;
 }
 
-.act-row-sub {
-  display: grid;
-  grid-template-columns: 0.85fr 0.85fr 1.35fr 0.85fr;
-  gap: 6px;
-}
-
 .act-btn {
-  height: 44px;
-  padding: 0 8px;
-  border-radius: 9px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   border: 2px solid var(--border-bevel-hi);
   background: rgba(14, 5, 44, 0.88);
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   cursor: pointer;
   flex-shrink: 0;
   white-space: nowrap;
   transition: transform 80ms ease, background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.act-row-sub .act-btn {
-  padding: 0 4px;
-  font-size: 15px;
 }
 
 .act-btn:active {
@@ -530,95 +553,14 @@ body {
 }
 
 .act-primary {
-  height: 46px;
-  width: 100%;
-  font-size: 19px;
   background: var(--yellow);
   color: #13063a;
   border-color: #fff6a8;
-}
-
-/* Dedicated Up Next Schedule Card (fills remaining left-column height cleanly) */
-#up-next-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: rgba(12, 5, 38, 0.78);
-  border: 2px solid rgba(164, 146, 255, 0.22);
   flex: 1;
-  min-height: 0;
-  overflow: hidden;
+  max-width: 240px;
 }
 
-.up-next-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.upcoming-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--yellow);
-  letter-spacing: 0.12em;
-}
-
-#up-next-ch-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#upcoming-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  flex: 1;
-  min-height: 0;
-}
-
-#upcoming-list li {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text);
-  min-width: 0;
-}
-
-#upcoming-list .up-time {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--yellow);
-  flex-shrink: 0;
-}
-
-#upcoming-list .up-title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-/* ==================== PREVUE CABLE TV GUIDE GRID ==================== */
+/* ==================== FULL-WIDTH PREVUE CABLE TV GUIDE GRID ==================== */
 
 #guide-grid-wrap {
   display: flex;
@@ -631,9 +573,9 @@ body {
 
 #guide-col-head {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr) 56px;
+  grid-template-columns: 264px minmax(0, 1.35fr) minmax(0, 1fr) 56px;
   align-items: center;
-  padding: 7px 14px;
+  padding: 6px 16px;
   background: #220e68;
   border-bottom: 2px solid rgba(248, 232, 94, 0.55);
   font-family: var(--font-mono);
@@ -659,7 +601,7 @@ body {
 #guide-list {
   list-style: none;
   margin: 0;
-  padding: 6px 10px 14px;
+  padding: 6px 12px 14px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   flex: 1;
@@ -670,9 +612,9 @@ body {
 
 .guide-row {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 56px;
+  grid-template-columns: 260px minmax(0, 1.35fr) minmax(0, 1fr) 56px;
   align-items: center;
-  min-height: 66px;
+  min-height: 62px;
   padding: 5px 8px;
   border-radius: 9px;
   background: var(--bg-row);
@@ -694,7 +636,7 @@ body {
 .row-ch {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   padding-right: 10px;
   min-width: 0;
   overflow: hidden;
@@ -703,14 +645,14 @@ body {
 .row-dial {
   display: grid;
   place-items: center;
-  min-width: 50px;
-  height: 46px;
+  min-width: 48px;
+  height: 44px;
   padding: 0 5px;
   border-radius: 7px;
   background: var(--ch-color, #455a64);
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
   border: 2px solid rgba(255, 255, 255, 0.28);
@@ -745,7 +687,8 @@ body {
   text-transform: uppercase;
 }
 
-.row-now {
+.row-now,
+.row-next {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -764,6 +707,12 @@ body {
   text-overflow: ellipsis;
 }
 
+.row-next .row-prog-title {
+  color: var(--text-dim);
+  font-size: 18px;
+  font-weight: 600;
+}
+
 .row-prog-sub {
   display: flex;
   align-items: center;
@@ -776,8 +725,8 @@ body {
 }
 
 .row-bar {
-  flex: 0 1 84px;
-  min-width: 34px;
+  flex: 0 1 110px;
+  min-width: 36px;
   height: 5px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.14);
@@ -794,24 +743,6 @@ body {
   white-space: nowrap;
 }
 
-.row-next-inline {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-left: 4px;
-}
-
-.row-next-inline .row-next-time {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: rgba(248, 232, 94, 0.85);
-  margin-right: 4px;
-}
-
 .row-fav-cell {
   display: grid;
   place-items: center;
@@ -821,7 +752,6 @@ body {
 
 body.mode-watch #guide-header,
 body.mode-watch #now-panel,
-body.mode-watch #up-next-card,
 body.mode-watch #guide-grid-wrap,
 body.mode-watch #preview-expand-hint {
   display: none;
@@ -843,6 +773,7 @@ body.mode-watch #stage-deck {
 }
 
 body.mode-watch #tv-shell {
+  width: 100%;
   height: 100%;
   max-height: none;
   aspect-ratio: auto;
@@ -1200,12 +1131,12 @@ body.mode-guide #zap-osd {
   flex: 0 0 180px;
 }
 
-/* Compact 2-Column Landscape tier: covers 2026 Tesla Model 3/Y browser (~773x585 CSS px at dpr=1.53)
- * and mid-width desktop windows (681-1060px) while keeping 8-9 guide rows visible with zero clipping.
+/* Compact Tesla tier (<=1060px, including 2026 Tesla Model 3/Y ~773x585 CSS px at dpr=1.53):
+ * Keeps top preview + controls strip to ~19% height and gives full width bottom ~80% to the 4-column guide.
  */
 @media (max-width: 1060px) {
   #guide-header {
-    height: 48px;
+    height: 44px;
     padding: 0 10px;
     gap: 6px;
   }
@@ -1216,7 +1147,7 @@ body.mode-guide #zap-osd {
     font-size: 8px;
   }
   .cat-btn {
-    height: 34px;
+    height: 32px;
     padding: 0 9px;
     font-size: 14px;
   }
@@ -1225,65 +1156,62 @@ body.mode-guide #zap-osd {
     padding: 4px 8px;
   }
   .hdr-btn {
-    width: 36px;
-    height: 36px;
-  }
-  #workspace {
-    grid-template-columns: clamp(270px, 37%, 340px) minmax(0, 1fr);
+    width: 34px;
+    height: 34px;
   }
   #stage-deck {
-    padding: 8px 8px 8px 10px;
-    gap: 8px;
+    height: 112px;
+    padding: 6px 10px;
+    gap: 9px;
   }
-  #tv-shell {
-    max-height: 38%;
+  #preview-expand-hint {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    right: 5px;
+    bottom: 5px;
   }
   #now-panel {
-    padding: 8px 10px;
-    gap: 7px;
+    padding: 6px 10px;
+    gap: 4px;
   }
   #now-dial {
-    min-width: 42px;
-    height: 36px;
-    font-size: 18px;
+    min-width: 34px;
+    height: 24px;
+    font-size: 14px;
+    padding: 0 5px;
   }
   #now-ch-name {
-    font-size: 18px;
+    font-size: 17px;
   }
-  #now-ch-desc {
-    font-size: 12px;
+  #now-header .fav-star {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
   }
-  .fav-star {
-    width: 36px;
-    height: 36px;
-    font-size: 20px;
+  .now-kicker {
+    font-size: 11px;
   }
   #now-title {
     font-size: 16px;
   }
-  .act-primary {
-    height: 38px;
-    font-size: 16px;
-  }
-  .act-row-sub {
-    grid-template-columns: 0.78fr 0.78fr 1.5fr 0.78fr;
-    gap: 5px;
-  }
-  .act-row-sub .act-btn {
-    height: 36px;
+  #now-next-wrap {
     font-size: 13px;
   }
-  #up-next-card {
-    padding: 7px 10px;
-    gap: 4px;
+  #now-actions {
+    gap: 5px;
   }
-  #upcoming-list li {
-    padding: 4px 6px;
+  .act-btn {
+    height: 32px;
+    padding: 0 9px;
     font-size: 14px;
   }
+  .act-primary {
+    max-width: 185px;
+  }
   #guide-col-head {
-    grid-template-columns: 166px minmax(0, 1fr) 44px;
-    padding: 6px 10px;
+    grid-template-columns: 192px minmax(0, 1.35fr) minmax(0, 0.9fr) 44px;
+    padding: 5px 12px;
     font-size: 11px;
   }
   #guide-list {
@@ -1291,13 +1219,13 @@ body.mode-guide #zap-osd {
     gap: 4px;
   }
   .guide-row {
-    grid-template-columns: 162px minmax(0, 1fr) 44px;
-    min-height: 54px;
+    grid-template-columns: 188px minmax(0, 1.35fr) minmax(0, 0.9fr) 44px;
+    min-height: 52px;
     padding: 4px 6px;
   }
   .row-dial {
     min-width: 40px;
-    height: 38px;
+    height: 36px;
     font-size: 16px;
   }
   .row-ch {
@@ -1310,18 +1238,24 @@ body.mode-guide #zap-osd {
   .row-ch-cat {
     font-size: 9px;
   }
-  .row-now {
-    padding: 0 8px;
+  .row-now,
+  .row-next {
+    padding: 0 9px;
   }
   .row-prog-title {
     font-size: 16px;
   }
+  .row-next .row-prog-title {
+    font-size: 15px;
+  }
   .row-bar {
-    flex: 0 1 54px;
+    flex: 0 1 70px;
     min-width: 28px;
   }
-  .row-next-inline {
-    display: none;
+  .row-fav-cell .fav-star {
+    width: 34px;
+    height: 34px;
+    font-size: 19px;
   }
 
   /* Keep Watch Mode OSD crisp on a single row at 773px Tesla width */
@@ -1358,27 +1292,24 @@ body.mode-guide #zap-osd {
   }
 }
 
-/* Portrait phone fallback ONLY (never triggered on Tesla landscape browser) */
-@media (max-width: 680px) {
-  #workspace {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
+/* Portrait phone fallback ONLY */
+@media (max-width: 640px) {
   #stage-deck {
+    flex-direction: column;
     height: auto;
-    border-right: 0;
-    border-bottom: 3px solid rgba(248, 232, 94, 0.42);
-    padding: 8px 10px;
   }
   #tv-shell {
-    aspect-ratio: 16 / 9;
-    max-height: 200px;
+    width: 100%;
+    height: auto;
+    max-height: 180px;
   }
-  #up-next-card {
+  #now-next-wrap,
+  .col-next,
+  .row-next {
     display: none;
   }
   #guide-col-head,
   .guide-row {
-    grid-template-columns: 150px minmax(0, 1fr) 42px;
+    grid-template-columns: 155px minmax(0, 1fr) 42px;
   }
 }
