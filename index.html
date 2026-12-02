@@ -31,6 +31,12 @@
         <button class="cat-btn" data-cat="archive">ARCHIVE</button>
       </nav>
 
+      <div id="channel-back-bar" aria-label="Channel navigation">
+        <button id="btn-channel-back-guide" class="ch-back-btn" aria-label="Back to TV Guide">← GUIDE</button>
+        <span id="ch-bar-title">CHANNEL</span>
+        <span id="ch-bar-cat"></span>
+      </div>
+
       <div id="header-right">
         <span id="live-clock" aria-label="Current time">--:--</span>
         <button id="settings-btn" class="hdr-btn" aria-label="Settings" title="Settings &amp; Proxy">
@@ -42,7 +48,7 @@
       </div>
     </header>
 
-    <!-- Main Workspace: 2-Column Landscape Split in Guide Mode, Full-Bleed in Watch Mode -->
+    <!-- Main Workspace: 3-State UX (Guide, Channel, Watch) sharing one live WebGL2 canvas -->
     <div id="workspace">
       <section id="stage-deck">
         <div id="tv-shell" role="region" aria-label="Live broadcast screen">
@@ -68,10 +74,11 @@
             <span id="zap-name"></span>
           </div>
 
-          <!-- Watch Mode Auto-Hiding Tesla Touch OSD -->
+          <!-- Watch Mode Auto-Hiding Tesla Touch OSD (driver-side left priority) -->
           <div id="watch-osd" class="visible">
             <div id="osd-top">
               <button id="osd-guide" class="osd-back-btn" aria-label="Exit full screen to TV Guide">← GUIDE</button>
+              <button id="osd-channel" class="osd-sec-btn" aria-label="Channel details and schedule">CHANNEL</button>
               <div id="osd-channel-pill">
                 <span id="osd-dial">--</span>
                 <span id="osd-ch-name">SPELUNKR</span>
@@ -91,11 +98,11 @@
               <div class="osd-group">
                 <button id="osd-ch-down" class="osd-btn osd-surf" aria-label="Previous channel">◀ CH −</button>
                 <button id="osd-ch-up" class="osd-btn osd-surf" aria-label="Next channel">CH + ▶</button>
+                <button id="osd-mute" class="osd-btn">🔊 SOUND</button>
+                <button id="osd-play" class="osd-btn">PAUSE</button>
               </div>
 
               <div class="osd-group">
-                <button id="osd-play" class="osd-btn">PAUSE</button>
-                <button id="osd-mute" class="osd-btn">🔊 SOUND</button>
                 <button id="osd-crt" class="osd-btn active">CRT</button>
                 <button id="osd-aspect" class="osd-btn">FIT</button>
                 <button id="osd-hud-btn" class="osd-btn">HUD</button>
@@ -104,11 +111,11 @@
             </div>
           </div>
 
-          <!-- Subtle corner expand hint in Guide preview -->
+          <!-- Subtle corner expand hint in Guide & Channel preview -->
           <button id="preview-expand-hint" aria-label="Watch full screen" title="Watch full screen">⤢</button>
         </div>
 
-        <!-- Compact Inline Now Playing & Controls Strip (beside CRT preview) -->
+        <!-- Inline Now Playing & Controls Strip (Compact in Guide Mode, Expanded in Channel Mode) -->
         <aside id="now-panel" aria-label="Now playing">
           <div id="now-header">
             <span id="now-dial">--</span>
@@ -120,6 +127,8 @@
               <span id="now-remaining"></span>
             </div>
           </div>
+
+          <p id="now-ch-desc" class="channel-only-desc"></p>
 
           <div id="now-program">
             <div id="now-prog-row">
@@ -134,7 +143,8 @@
           </div>
 
           <div id="now-actions">
-            <button id="btn-watch-full" class="act-btn act-primary">▶ FULL SCREEN</button>
+            <button id="btn-watch-full" class="act-btn act-primary">▶ WATCH</button>
+            <button id="btn-view-channel" class="act-btn">CHANNEL</button>
             <button id="btn-ch-down" class="act-btn">CH −</button>
             <button id="btn-ch-up" class="act-btn">CH +</button>
             <button id="btn-mute" class="act-btn">🔊 SOUND</button>
@@ -143,7 +153,7 @@
         </aside>
       </section>
 
-      <!-- Full-Width Prevue-Style Cable EPG Timeline Guide (Bottom ~80% of screen) -->
+      <!-- Full-Width Prevue-Style Cable EPG Timeline Guide (Guide Mode) -->
       <main id="guide-grid-wrap">
         <div id="guide-col-head">
           <div class="col-ch-head">
@@ -160,6 +170,15 @@
         <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>
         <ol id="guide-list" aria-label="Channel guide"></ol>
       </main>
+
+      <!-- Full-Width Multi-Hour Channel Schedule (Channel Mode) -->
+      <section id="channel-schedule-wrap" aria-label="Channel schedule">
+        <div id="channel-schedule-head">
+          <span id="ch-sched-heading">COMING UP</span>
+          <span id="ch-sched-sub">LIVE + NEXT 12 PROGRAMS</span>
+        </div>
+        <ol id="channel-schedule-list" aria-label="Upcoming programs"></ol>
+      </section>
     </div>
   </div>
 

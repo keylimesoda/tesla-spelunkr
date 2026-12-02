@@ -133,6 +133,61 @@ body {
   box-shadow: 0 0 0 2px rgba(248, 232, 94, 0.35);
 }
 
+#channel-back-bar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ch-back-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 2px solid #fff7b2;
+  background: var(--yellow);
+  color: #13063a;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 80ms ease;
+}
+
+.ch-back-btn:active {
+  transform: scale(0.96);
+}
+
+#ch-bar-title {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+#ch-bar-cat {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #79dcff;
+  background: rgba(12, 4, 38, 0.72);
+  border: 1px solid rgba(121, 220, 255, 0.35);
+  border-radius: 5px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 #header-right {
   display: flex;
   align-items: center;
@@ -434,6 +489,18 @@ body {
 
 #now-remaining {
   color: var(--text-dim);
+}
+
+.channel-only-desc {
+  display: none;
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.38;
+  color: #d6d0f2;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 #now-program {
@@ -774,6 +841,15 @@ body {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
+.row-icon.is-monogram {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+}
+
 .row-ch-meta {
   display: flex;
   flex-direction: column;
@@ -958,11 +1034,219 @@ body {
   border-width: 1.5px;
 }
 
+/* ==================== CHANNEL VIEW MODE (3-STATE UX) ==================== */
+
+#channel-schedule-wrap {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-deep);
+}
+
+#channel-schedule-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 34px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #27157a 0%, #170c52 100%);
+  border-bottom: 2px solid var(--yellow);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--yellow);
+  flex-shrink: 0;
+}
+
+#ch-sched-sub {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+#channel-schedule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1;
+  background: #090624;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(248, 232, 94, 0.55) #0b072e;
+}
+
+#channel-schedule-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+#channel-schedule-list::-webkit-scrollbar-track {
+  background: #0b072e;
+}
+
+#channel-schedule-list::-webkit-scrollbar-thumb {
+  background: rgba(248, 232, 94, 0.55);
+  border-radius: 3px;
+}
+
+.ch-sched-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 6px 14px;
+  background: #101d63;
+  border-bottom: 1px solid #080d36;
+}
+
+.ch-sched-row:nth-child(even) {
+  background: #142272;
+}
+
+.ch-sched-row.is-live {
+  background: linear-gradient(90deg, #243fb5 0%, #1b3191 100%);
+  box-shadow: inset 4px 0 0 var(--yellow), inset 0 1px 0 rgba(248, 232, 94, 0.45), inset 0 -1px 0 rgba(248, 232, 94, 0.45);
+}
+
+.ch-sched-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--yellow);
+  white-space: nowrap;
+}
+
+.ch-sched-live-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #13063a;
+  background: var(--yellow);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.ch-sched-main {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ch-sched-title {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: #f4f7ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.ch-sched-row.is-live .ch-sched-title {
+  color: var(--yellow);
+  font-weight: 800;
+}
+
+.ch-sched-year {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: #79dcff;
+  flex-shrink: 0;
+}
+
+.ch-sched-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: #b4c8f8;
+  white-space: nowrap;
+}
+
+.ch-sched-rem {
+  color: var(--yellow);
+  font-size: 12px;
+}
+
+.ch-sched-live-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ch-sched-live-fill {
+  height: 100%;
+  background: var(--yellow);
+}
+
+body.mode-channel #category-tabs,
+body.mode-channel #guide-grid-wrap,
+body.mode-channel #watch-osd,
+body.mode-channel #zap-osd,
+body.mode-channel #btn-view-channel,
+body.mode-channel #now-next-wrap {
+  display: none;
+}
+
+body.mode-channel #channel-back-bar {
+  display: flex;
+}
+
+body.mode-channel #channel-schedule-wrap {
+  display: flex;
+}
+
+body.mode-channel #stage-deck {
+  height: 248px;
+  padding: 12px 14px;
+  gap: 14px;
+}
+
+body.mode-channel #now-panel {
+  padding: 12px 16px;
+  gap: 8px;
+}
+
+body.mode-channel .channel-only-desc {
+  display: -webkit-box;
+}
+
+body.mode-channel #now-title {
+  font-size: 24px;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.15;
+}
+
+body.mode-channel #now-ch-name {
+  font-size: 24px;
+}
+
 /* ==================== FULLSCREEN WATCH MODE ==================== */
 
 body.mode-watch #guide-header,
 body.mode-watch #now-panel,
 body.mode-watch #guide-grid-wrap,
+body.mode-watch #channel-schedule-wrap,
 body.mode-watch #preview-expand-hint {
   display: none;
 }
@@ -1051,7 +1335,7 @@ body.mode-guide #zap-osd {
 #osd-top {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 16px 22px 28px;
   background: linear-gradient(180deg, rgba(11, 4, 36, 0.94) 0%, rgba(11, 4, 36, 0.65) 70%, transparent 100%);
 }
@@ -1075,6 +1359,28 @@ body.mode-guide #zap-osd {
 }
 
 .osd-back-btn:active {
+  transform: scale(0.95);
+}
+
+.osd-sec-btn {
+  height: 54px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 2px solid rgba(248, 232, 94, 0.62);
+  background: rgba(24, 10, 76, 0.92);
+  color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  transition: transform 80ms ease, background 120ms ease;
+}
+
+.osd-sec-btn:active {
   transform: scale(0.95);
 }
 
@@ -1361,6 +1667,18 @@ body.mode-guide #zap-osd {
     padding: 0 9px;
     font-size: 14px;
   }
+  .ch-back-btn {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 15px;
+  }
+  #ch-bar-title {
+    font-size: 17px;
+  }
+  #ch-bar-cat {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
   #live-clock {
     font-size: 14px;
     padding: 4px 8px;
@@ -1373,6 +1691,25 @@ body.mode-guide #zap-osd {
     height: 120px;
     padding: 6px 10px;
     gap: 9px;
+  }
+  body.mode-channel #stage-deck {
+    height: 196px;
+    padding: 8px 10px;
+    gap: 10px;
+  }
+  body.mode-channel #now-panel {
+    padding: 8px 12px;
+    gap: 5px;
+  }
+  body.mode-channel #now-ch-name {
+    font-size: 19px;
+  }
+  body.mode-channel #now-title {
+    font-size: 18px;
+  }
+  body.mode-channel .channel-only-desc {
+    font-size: 12px;
+    line-height: 1.32;
   }
   #preview-expand-hint {
     width: 28px;
@@ -1417,7 +1754,34 @@ body.mode-guide #zap-osd {
     font-size: 14px;
   }
   .act-primary {
-    max-width: 185px;
+    max-width: 148px;
+  }
+  #channel-schedule-head {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  #ch-sched-sub {
+    font-size: 10px;
+  }
+  .ch-sched-row {
+    grid-template-columns: 98px minmax(0, 1fr) auto;
+    gap: 8px;
+    min-height: 38px;
+    padding: 4px 10px;
+  }
+  .ch-sched-time {
+    font-size: 15px;
+  }
+  .ch-sched-title {
+    font-size: 16px;
+  }
+  .ch-sched-year {
+    font-size: 13px;
+  }
+  .ch-sched-meta {
+    font-size: 11px;
+    gap: 7px;
   }
   #guide-col-head {
     grid-template-columns: 176px minmax(0, 1fr) 34px;
@@ -1455,6 +1819,9 @@ body.mode-guide #zap-osd {
     height: 24px;
     font-size: 13px;
   }
+  .row-icon.is-monogram {
+    font-size: 11px;
+  }
   .row-ch-name {
     font-size: 15px;
   }
@@ -1482,35 +1849,40 @@ body.mode-guide #zap-osd {
 
   /* Keep Watch Mode OSD crisp on a single row at 773px Tesla width */
   #osd-top {
-    gap: 10px;
-    padding: 12px 14px 20px;
+    gap: 8px;
+    padding: 10px 12px 18px;
   }
-  .osd-back-btn {
-    height: 44px;
-    padding: 0 14px;
-    font-size: 18px;
+  .osd-back-btn,
+  .osd-sec-btn {
+    height: 42px;
+    padding: 0 12px;
+    font-size: 17px;
+  }
+  #osd-channel-pill {
+    padding: 5px 10px;
+    gap: 6px;
   }
   #osd-dial,
   #osd-ch-name,
   #osd-title,
   #osd-clock {
-    font-size: 20px;
+    font-size: 18px;
   }
   #osd-bottom {
-    padding: 20px 14px 14px;
-    gap: 8px;
+    padding: 18px 12px 12px;
+    gap: 6px;
   }
   .osd-group {
     gap: 6px;
   }
   .osd-btn {
-    height: 48px;
-    min-width: 62px;
-    padding: 0 11px;
-    font-size: 16px;
+    height: 46px;
+    min-width: 56px;
+    padding: 0 10px;
+    font-size: 15px;
   }
   .osd-surf {
-    min-width: 84px;
+    min-width: 78px;
   }
 }
 

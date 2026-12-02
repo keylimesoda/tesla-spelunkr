@@ -569,6 +569,7 @@ class YuvRenderer {
   private cssWidth = 0;
   private cssHeight = 0;
   private aspectMode: AspectMode = "fit";
+  private verticalAlign: "center" | "top" = "center";
   private crtEnabled = true;
   private resizeObserver: ResizeObserver | null = null;
   readonly backend: "GL2" | "GL1";
@@ -701,6 +702,13 @@ class YuvRenderer {
     this.viewportKey = "";
   }
 
+  setVerticalAlign(align: "center" | "top"): void {
+    if (this.verticalAlign !== align) {
+      this.verticalAlign = align;
+      this.viewportKey = "";
+    }
+  }
+
   setCrtEnabled(enabled: boolean): void {
     this.crtEnabled = enabled;
     if (this.crtUniform) this.gl.uniform1f(this.crtUniform, enabled ? 1.0 : 0.0);
@@ -819,7 +827,10 @@ class YuvRenderer {
     }
 
     const x = Math.floor((pixelWidth - outputWidth) / 2);
-    const y = Math.floor((pixelHeight - outputHeight) / 2);
+    const y =
+      this.verticalAlign === "top" && outputHeight <= pixelHeight
+        ? pixelHeight - outputHeight
+        : Math.floor((pixelHeight - outputHeight) / 2);
     const viewportKey = `${x},${y},${outputWidth},${outputHeight},${pixelWidth},${pixelHeight}`;
 
     const gl = this.gl;
@@ -956,6 +967,7 @@ export class WasmMp4Player {
   private isPaused = false;
   private isMuted = false;
   private aspectMode: AspectMode = "fit";
+  private verticalAlign: "center" | "top" = "center";
   private crtEnabled = true;
   private abortController: AbortController | null = null;
   private wakeDecode: (() => void) | null = null;
@@ -1058,6 +1070,11 @@ export class WasmMp4Player {
     this.renderer?.setAspectMode(mode);
   }
 
+  setVerticalAlign(align: "center" | "top"): void {
+    this.verticalAlign = align;
+    this.renderer?.setVerticalAlign(align);
+  }
+
   setCrtEnabled(enabled: boolean): void {
     this.crtEnabled = enabled;
     this.renderer?.setCrtEnabled(enabled);
@@ -1109,6 +1126,7 @@ export class WasmMp4Player {
     if (!this.renderer) {
       this.renderer = new YuvRenderer(this.canvas);
       this.renderer.setAspectMode(this.aspectMode);
+      this.renderer.setVerticalAlign(this.verticalAlign);
       this.renderer.setCrtEnabled(this.crtEnabled);
     }
 

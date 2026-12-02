@@ -18,6 +18,9 @@ const els = {
   liveClock: $<HTMLElement>("#live-clock"),
   settingsBtn: $<HTMLButtonElement>("#settings-btn"),
   categoryTabs: $<HTMLElement>("#category-tabs"),
+  btnChannelBackGuide: $<HTMLButtonElement>("#btn-channel-back-guide"),
+  chBarTitle: $<HTMLElement>("#ch-bar-title"),
+  chBarCat: $<HTMLElement>("#ch-bar-cat"),
   tvShell: $<HTMLElement>("#tv-shell"),
   canvas: $<HTMLCanvasElement>("#stage-canvas"),
   bumpOverlay: $<HTMLElement>("#bump-overlay"),
@@ -42,6 +45,7 @@ const els = {
   osdChDown: $<HTMLButtonElement>("#osd-ch-down"),
   osdChUp: $<HTMLButtonElement>("#osd-ch-up"),
   osdGuide: $<HTMLButtonElement>("#osd-guide"),
+  osdChannel: $<HTMLButtonElement>("#osd-channel"),
   osdPlay: $<HTMLButtonElement>("#osd-play"),
   osdMute: $<HTMLButtonElement>("#osd-mute"),
   osdCrt: $<HTMLButtonElement>("#osd-crt"),
@@ -51,6 +55,7 @@ const els = {
   previewExpandHint: $<HTMLButtonElement>("#preview-expand-hint"),
   nowDial: $<HTMLElement>("#now-dial"),
   nowChName: $<HTMLElement>("#now-ch-name"),
+  nowChDesc: $<HTMLElement>("#now-ch-desc"),
   nowFav: $<HTMLButtonElement>("#now-fav"),
   nowKindLabel: $<HTMLElement>("#now-kind-label"),
   nowRemaining: $<HTMLElement>("#now-remaining"),
@@ -60,6 +65,7 @@ const els = {
   nowProgressFill: $<HTMLElement>("#now-progress-fill"),
   nowTelemetry: $<HTMLElement>("#now-telemetry"),
   btnWatchFull: $<HTMLButtonElement>("#btn-watch-full"),
+  btnViewChannel: $<HTMLButtonElement>("#btn-view-channel"),
   btnChDown: $<HTMLButtonElement>("#btn-ch-down"),
   btnChUp: $<HTMLButtonElement>("#btn-ch-up"),
   btnMute: $<HTMLButtonElement>("#btn-mute"),
@@ -70,6 +76,8 @@ const els = {
   tlNext: $<HTMLButtonElement>("#tl-next"),
   guideStatus: $<HTMLElement>("#guide-status"),
   guideList: $<HTMLOListElement>("#guide-list"),
+  chSchedHeading: $<HTMLElement>("#ch-sched-heading"),
+  channelScheduleList: $<HTMLOListElement>("#channel-schedule-list"),
   settingsSheet: $<HTMLElement>("#settings-sheet"),
   setAspectGroup: $<HTMLElement>("#set-aspect-group"),
   setCrt: $<HTMLInputElement>("#set-crt"),
@@ -127,7 +135,8 @@ let currentChannel: SpelunkrChannel | null = null;
 let currentSchedule: ChannelSchedule | null = null;
 let activeAiringId: string | null = null;
 let tuneGeneration = 0;
-let viewMode: "guide" | "watch" = "guide";
+let viewMode: "guide" | "channel" | "watch" = "guide";
+let lastNonWatchMode: "guide" | "channel" = "guide";
 let osdTimer = 0;
 let zapTimer = 0;
 
@@ -158,6 +167,17 @@ function dialText(ch: SpelunkrChannel): string {
   return ch.dial !== undefined ? String(ch.dial).padStart(2, "0") : "--";
 }
 
+function channelMonogram(ch: SpelunkrChannel): string {
+  const words = ch.name
+    .replace(/[^A-Za-z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return "TV";
+}
+
 function saveFavorites(): void {
   localStorage.setItem(LS_FAVS, JSON.stringify(Array.from(favorites)));
 }
@@ -168,11 +188,16 @@ function visibleChannels(): SpelunkrChannel[] {
   return channels.filter((c) => c.family === activeCategory);
 }
 
-// --- View Mode & OSD ---
-function setViewMode(mode: "guide" | "watch"): void {
+// --- View Mode (Guide · Channel · Watch) & OSD ---
+function setViewMode(mode: "guide" | "channel" | "watch"): void {
   viewMode = mode;
+  if (mode !== "watch") lastNonWatchMode = mode;
   document.body.classList.toggle("mode-guide", mode === "guide");
+  document.body.classList.toggle("mode-channel", mode === "channel");
   document.body.classList.toggle("mode-watch", mode === "watch");
+  // Tesla ergonomics: align fullscreen video to top of screen so it sits higher in sightline
+  // and keeps dark room at bottom for touch controls without covering the picture.
+  player.setVerticalAlign(mode === "watch" ? "top" : "center");
   if (mode === "watch") {
     els.zapOsd.hidden = true;
     showOsdTemporarily();
@@ -181,6 +206,9 @@ function setViewMode(mode: "guide" | "watch"): void {
     els.zapOsd.hidden = true;
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => {});
+    }
+    if (mode === "channel") {
+      renderChannelSchedule(true);
     }
   }
   syncControlButtons();
@@ -270,6 +298,11 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
   els.nowDial.textContent = dial;
   els.nowDial.style.setProperty("--ch-color", ch.color || "#ff6f00");
   els.nowChName.textContent = `${ch.emoji ? `${ch.emoji} ` : ""}${ch.name}`;
+  els.nowChDesc.textContent = ch.description || "";
+
+  els.chBarTitle.textContent = `CH ${dial} · ${ch.name}`;
+  els.chBarCat.textContent = channelCategory(ch.family);
+  els.chSchedHeading.textContent = `SCHEDULE · CH ${dial} ${ch.name}`;
 
   els.osdChannelPill.style.setProperty("--ch-color", ch.color || "#ff6f00");
   els.osdDial.textContent = dial;
@@ -330,6 +363,96 @@ function updateBumpOverlay(airing: Airing, ch: SpelunkrChannel): void {
   } else {
     els.bumpOverlay.hidden = true;
   }
+}
+
+let lastChannelSchedSig = "";
+
+function renderChannelSchedule(force = false): void {
+  if (!currentChannel) {
+    els.channelScheduleList.replaceChildren();
+    lastChannelSchedSig = "";
+    return;
+  }
+  const sched = currentSchedule ?? schedules.get(currentChannel.id) ?? null;
+  const now = Date.now();
+  const bucket = Math.floor(now / 20_000);
+  const sig = `${currentChannel.id}|${sched ? "1" : "0"}|${bucket}`;
+  if (!force && sig === lastChannelSchedSig) return;
+  lastChannelSchedSig = sig;
+
+  if (!sched) {
+    const li = document.createElement("li");
+    li.className = "ch-sched-row";
+    li.textContent = "Loading channel schedule…";
+    els.channelScheduleList.replaceChildren(li);
+    return;
+  }
+
+  const live = sched.airing(now);
+  const upcoming = sched.upcoming(now, 12);
+  const rows: Array<{ airing: Airing; isLive: boolean }> = [
+    { airing: live, isLive: true },
+    ...upcoming.map((a) => ({ airing: a, isLive: false })),
+  ];
+
+  const frag = document.createDocumentFragment();
+  for (const { airing, isLive } of rows) {
+    const li = document.createElement("li");
+    li.className = "ch-sched-row" + (isLive ? " is-live" : "");
+
+    const timeCell = document.createElement("div");
+    timeCell.className = "ch-sched-time";
+    if (isLive) {
+      const badge = document.createElement("span");
+      badge.className = "ch-sched-live-badge";
+      badge.textContent = "NOW";
+      timeCell.append(badge);
+    }
+    const timeText = document.createElement("span");
+    timeText.textContent = formatClock(airing.startMs);
+    timeCell.append(timeText);
+
+    const mainCell = document.createElement("div");
+    mainCell.className = "ch-sched-main";
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "ch-sched-title";
+    titleSpan.textContent = airing.title;
+    mainCell.append(titleSpan);
+    if (airing.program?.year) {
+      const yearSpan = document.createElement("span");
+      yearSpan.className = "ch-sched-year";
+      yearSpan.textContent = String(airing.program.year);
+      mainCell.append(yearSpan);
+    }
+
+    const metaCell = document.createElement("div");
+    metaCell.className = "ch-sched-meta";
+    if (isLive) {
+      const rem = document.createElement("span");
+      rem.className = "ch-sched-rem";
+      rem.textContent = formatRemaining(airing.remaining);
+      metaCell.append(rem);
+    }
+    const dur = document.createElement("span");
+    dur.textContent = formatRuntimeClock(Math.max(1, (airing.endMs - airing.startMs) / 1000));
+    metaCell.append(dur);
+
+    li.append(timeCell, mainCell, metaCell);
+
+    if (isLive) {
+      const bar = document.createElement("div");
+      bar.className = "ch-sched-live-bar";
+      const fill = document.createElement("div");
+      fill.className = "ch-sched-live-fill";
+      fill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
+      bar.append(fill);
+      li.append(bar);
+    }
+
+    frag.append(li);
+  }
+
+  els.channelScheduleList.replaceChildren(frag);
 }
 
 // --- Classic Cable EPG Timeline Engine (3-Hour Window in 6 × 30-Min Slots) ---
@@ -563,9 +686,9 @@ function renderGuideList(scrollActiveIntoView = false): void {
     dial.className = "row-dial";
     dial.textContent = dialText(ch);
     const icon = document.createElement("span");
-    icon.className = "row-icon";
+    icon.className = "row-icon" + (ch.emoji ? "" : " is-monogram");
     icon.style.setProperty("--ch-color", ch.color || "#455a64");
-    icon.textContent = ch.emoji || dialText(ch);
+    icon.textContent = ch.emoji || channelMonogram(ch);
     const chMeta = document.createElement("div");
     chMeta.className = "row-ch-meta";
     const chName = document.createElement("span");
@@ -718,6 +841,7 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
   if (showZap) flashZapBanner(ch);
   updateNowPlayingUi(ch, null);
   renderGuideList(showZap);
+  if (viewMode === "channel") renderChannelSchedule(true);
 
   try {
     const schedule = await client.loadSchedule(ch);
@@ -725,6 +849,7 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
     schedules.set(ch.id, schedule);
     currentSchedule = schedule;
     renderGuideList();
+    if (viewMode === "channel") renderChannelSchedule(true);
     await playCurrentAiring(ch, schedule, gen);
   } catch (err) {
     if (gen !== tuneGeneration) return;
@@ -780,15 +905,17 @@ setInterval(() => {
     // Seamlessly transition when a bump/upNext card finishes or a new airing begins
     if (activeAiringId && airing.id !== activeAiringId) {
       void playCurrentAiring(currentChannel, currentSchedule, tuneGeneration);
+      if (viewMode === "channel") renderChannelSchedule(true);
     } else if ((airing.kind === "bump" || airing.kind === "upNext") && airing.audio) {
       void bumpAudio.play(airing.audio.id, airing.audio.url, airing.audio.offset, airing.audio.volume);
     }
   }
 }, 1000);
 
-// Refresh guide progress bars every 20 seconds while in Guide Mode
+// Refresh guide & channel schedule progress bars every 20 seconds
 setInterval(() => {
   if (viewMode === "guide" && channels.length) renderGuideList();
+  else if (viewMode === "channel") renderChannelSchedule();
 }, 20_000);
 
 // --- Global User-Gesture Audio Unlock ---
@@ -840,7 +967,7 @@ els.categoryTabs.addEventListener("click", (e) => {
 
 els.tvShell.addEventListener("click", (e) => {
   if ((e.target as HTMLElement).closest("button")) return;
-  if (viewMode === "guide") {
+  if (viewMode !== "watch") {
     setViewMode("watch");
   } else {
     if (els.watchOsd.classList.contains("visible")) {
@@ -867,9 +994,15 @@ els.previewExpandHint.addEventListener("click", (e) => {
   setViewMode("watch");
 });
 els.btnWatchFull.addEventListener("click", () => setViewMode("watch"));
+els.btnViewChannel.addEventListener("click", () => setViewMode("channel"));
+els.btnChannelBackGuide.addEventListener("click", () => setViewMode("guide"));
 els.osdGuide.addEventListener("click", (e) => {
   e.stopPropagation();
   setViewMode("guide");
+});
+els.osdChannel.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setViewMode("channel");
 });
 
 els.btnChDown.addEventListener("click", () => surfChannel(-1));
@@ -967,9 +1100,12 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "m" || e.key === "M") {
     toggleMute();
   } else if (e.key === "Escape") {
-    if (viewMode === "watch") setViewMode("guide");
+    if (viewMode === "watch") setViewMode(lastNonWatchMode);
+    else if (viewMode === "channel") setViewMode("guide");
   } else if (e.key === "g" || e.key === "G") {
-    setViewMode(viewMode === "watch" ? "guide" : "watch");
+    setViewMode(viewMode === "guide" ? "watch" : "guide");
+  } else if (e.key === "c" || e.key === "C") {
+    setViewMode(viewMode === "channel" ? "guide" : "channel");
   } else if (e.key === " ") {
     e.preventDefault();
     player.toggle();
