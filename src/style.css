@@ -980,61 +980,70 @@ body.mode-guide #zap-osd {
   gap: 8px;
 }
 
-.setting-row label {
+.setting-label {
   font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   color: var(--text);
 }
 
-.setting-row input[type="url"],
-.setting-row input[type="text"] {
-  height: 54px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 2px solid var(--border-bevel-hi);
-  background: rgba(8, 3, 28, 0.9);
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 16px;
+.segmented-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
 }
 
-.setting-hint,
+.seg-btn {
+  height: 56px;
+  border-radius: 9px;
+  border: 2px solid var(--border-bevel-hi);
+  background: rgba(12, 4, 38, 0.8);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.seg-btn.active {
+  background: var(--yellow);
+  color: #13063a;
+  border-color: #fff6a8;
+}
+
 .credits {
   margin: 0;
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text-dim);
-}
-
-#wiring-wrap {
-  display: flex;
-  gap: 10px;
-}
-
-#wiring-wrap input {
-  flex: 1;
 }
 
 .setting-toggles {
   flex-direction: row;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .toggle-chip {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 16px;
-  border-radius: 8px;
+  gap: 12px;
+  height: 56px;
+  padding: 0 18px;
+  border-radius: 9px;
   border: 2px solid var(--border-bevel-hi);
-  background: rgba(12, 4, 38, 0.75);
+  background: rgba(12, 4, 38, 0.8);
+  font-size: 19px;
+  font-weight: 700;
   cursor: pointer;
+  flex: 1;
 }
 
 .toggle-chip input {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   accent-color: var(--yellow);
 }
 
@@ -1043,6 +1052,10 @@ body.mode-guide #zap-osd {
   gap: 12px;
   justify-content: flex-end;
   margin-top: 4px;
+}
+
+#settings-actions .act-primary {
+  flex: 0 0 180px;
 }
 
 /* Responsive tweak for narrower windows / phones */

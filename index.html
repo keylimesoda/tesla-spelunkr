@@ -157,24 +157,17 @@
     </main>
   </div>
 
-  <!-- Settings & Proxy Sheet -->
+  <!-- Settings Sheet -->
   <div id="settings-sheet" hidden>
     <div id="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <h2 id="settings-title">SPELUNKR · TESLA SETTINGS</h2>
+      <h2 id="settings-title">SPELUNKR · SETTINGS</h2>
 
       <div class="setting-row">
-        <label for="proxy-input">Proxy Base URL (leave blank for built-in Cloudflare Pages <code>/api</code>)</label>
-        <input id="proxy-input" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off" />
-        <p class="setting-hint">
-          Built-in <code>/api/*</code> works automatically on Cloudflare Pages or local dev. If hosting statically on GitHub Pages, deploy <code>worker/spelunkr-proxy.js</code> and paste its URL here.
-        </p>
-      </div>
-
-      <div class="setting-row">
-        <button id="btn-gen-link" class="act-btn">Generate Car Wiring Link</button>
-        <div id="wiring-wrap" hidden>
-          <input id="wiring-url" type="text" readonly />
-          <button id="btn-copy-link" class="act-btn act-primary">COPY</button>
+        <span class="setting-label">Aspect Ratio</span>
+        <div id="set-aspect-group" class="segmented-row" role="group" aria-label="Aspect ratio">
+          <button type="button" class="seg-btn" data-aspect="fit">FIT</button>
+          <button type="button" class="seg-btn" data-aspect="4:3">4:3 CRT</button>
+          <button type="button" class="seg-btn" data-aspect="fill">FILL</button>
         </div>
       </div>
 
@@ -185,17 +178,16 @@
         </label>
         <label class="toggle-chip">
           <input type="checkbox" id="set-hud" />
-          <span>Show WASM / PLL HUD</span>
+          <span>WASM / PLL Telemetry HUD</span>
         </label>
       </div>
 
       <p class="credits">
-        Unofficial Tesla client for <strong>spelunkr.tv</strong>. Synchronized broadcast schedules by Spelunkr; archival video hosted by the <strong>Internet Archive</strong>. Video decoded directly via WebAssembly H.264 → WebGL2.
+        Unofficial Tesla browser client for <strong>spelunkr.tv</strong>. Synchronized 24/7 broadcast schedules by Spelunkr; archival video hosted by the <strong>Internet Archive</strong>. Decoded directly via WebAssembly H.264 → WebGL2.
       </p>
 
       <div id="settings-actions">
-        <button id="btn-settings-cancel" class="act-btn">CLOSE</button>
-        <button id="btn-settings-save" class="act-btn act-primary">SAVE &amp; RELOAD</button>
+        <button id="btn-settings-close" class="act-btn act-primary">DONE</button>
       </div>
     </div>
   </div>

@@ -67,15 +67,10 @@ const els = {
   guideStatus: $<HTMLElement>("#guide-status"),
   guideList: $<HTMLOListElement>("#guide-list"),
   settingsSheet: $<HTMLElement>("#settings-sheet"),
-  proxyInput: $<HTMLInputElement>("#proxy-input"),
-  btnGenLink: $<HTMLButtonElement>("#btn-gen-link"),
-  wiringWrap: $<HTMLElement>("#wiring-wrap"),
-  wiringUrl: $<HTMLInputElement>("#wiring-url"),
-  btnCopyLink: $<HTMLButtonElement>("#btn-copy-link"),
+  setAspectGroup: $<HTMLElement>("#set-aspect-group"),
   setCrt: $<HTMLInputElement>("#set-crt"),
   setHud: $<HTMLInputElement>("#set-hud"),
-  btnSettingsCancel: $<HTMLButtonElement>("#btn-settings-cancel"),
-  btnSettingsSave: $<HTMLButtonElement>("#btn-settings-save"),
+  btnSettingsClose: $<HTMLButtonElement>("#btn-settings-close"),
 };
 
 // --- Persisted preferences ---
@@ -85,10 +80,6 @@ const LS_FAVS = "tesla-spelunkr.favorites";
 const LS_CRT = "tesla-spelunkr.crt";
 const LS_HUD = "tesla-spelunkr.hud";
 const LS_ASPECT = "tesla-spelunkr.aspect";
-
-function base64urlEncode(s: string): string {
-  return btoa(encodeURIComponent(s)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 function base64urlDecode(s: string): string | null {
   try {
@@ -220,8 +211,12 @@ function syncControlButtons(): void {
   els.setCrt.checked = crtEnabled;
 
   els.osdAspect.textContent = aspectMode.toUpperCase();
+  for (const btn of els.setAspectGroup.querySelectorAll<HTMLButtonElement>(".seg-btn")) {
+    btn.classList.toggle("active", btn.dataset.aspect === aspectMode);
+  }
   els.osdHudBtn.classList.toggle("active", hudEnabled);
   els.osdHud.hidden = !hudEnabled;
+  els.nowTelemetry.hidden = !hudEnabled;
   els.setHud.checked = hudEnabled;
 
   if (currentChannel) {
@@ -694,10 +689,7 @@ window.addEventListener("keydown", (e) => {
 
 // --- Settings Sheet ---
 function openSettings(): void {
-  els.proxyInput.value = client.getProxyBase();
-  els.setCrt.checked = crtEnabled;
-  els.setHud.checked = hudEnabled;
-  els.wiringWrap.hidden = true;
+  syncControlButtons();
   els.settingsSheet.hidden = false;
 }
 
@@ -706,45 +698,32 @@ function closeSettings(): void {
 }
 
 els.settingsBtn.addEventListener("click", openSettings);
-els.btnSettingsCancel.addEventListener("click", closeSettings);
+els.btnSettingsClose.addEventListener("click", closeSettings);
 els.settingsSheet.addEventListener("click", (e) => {
   if (e.target === els.settingsSheet) closeSettings();
 });
 
-els.btnGenLink.addEventListener("click", () => {
-  const proxy = els.proxyInput.value.trim().replace(/\/+$/, "");
-  if (!proxy) {
-    els.wiringWrap.hidden = true;
-    return;
-  }
-  const base = `${location.origin}${location.pathname}`;
-  els.wiringUrl.value = `${base}#proxy=${base64urlEncode(proxy)}`;
-  els.wiringWrap.hidden = false;
+els.setAspectGroup.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".seg-btn");
+  const mode = btn?.dataset.aspect as AspectMode | undefined;
+  if (!mode || !["fit", "4:3", "fill"].includes(mode)) return;
+  aspectMode = mode;
+  localStorage.setItem(LS_ASPECT, aspectMode);
+  player.setAspectMode(aspectMode);
+  syncControlButtons();
 });
 
-els.btnCopyLink.addEventListener("click", () => {
-  void navigator.clipboard.writeText(els.wiringUrl.value).catch(() => {
-    els.wiringUrl.select();
-  });
-});
-
-els.btnSettingsSave.addEventListener("click", () => {
-  const proxy = els.proxyInput.value.trim().replace(/\/+$/, "");
-  if (proxy) localStorage.setItem(LS_PROXY, proxy);
-  else localStorage.removeItem(LS_PROXY);
-  client.setProxyBase(proxy);
-
+els.setCrt.addEventListener("change", () => {
   crtEnabled = els.setCrt.checked;
   localStorage.setItem(LS_CRT, crtEnabled ? "1" : "0");
   player.setCrtEnabled(crtEnabled);
+  syncControlButtons();
+});
 
+els.setHud.addEventListener("change", () => {
   hudEnabled = els.setHud.checked;
   localStorage.setItem(LS_HUD, hudEnabled ? "1" : "0");
-
   syncControlButtons();
-  closeSettings();
-  schedules.clear();
-  void bootstrap();
 });
 
 // --- Initial Bootstrap ---
@@ -774,7 +753,7 @@ async function bootstrap(): Promise<void> {
     els.guideStatus.hidden = false;
     els.guideStatus.textContent = `Could not load Spelunkr lineup: ${msg}`;
     els.tuneOverlay.hidden = false;
-    els.tuneChannel.textContent = "PROXY NEEDED";
+    els.tuneChannel.textContent = "SIGNAL LOST";
     els.tuneMsg.textContent = msg;
   }
 }
