@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host --port 5174",
-    "build": "vite build",
+    "build": "vite build && node scripts/fetch-wasm.mjs",
     "preview": "vite preview --host --port 4174",
     "typecheck": "tsc --noEmit"
   },

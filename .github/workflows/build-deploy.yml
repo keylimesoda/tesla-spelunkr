@@ -38,6 +38,8 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Build Vite app
+        env:
+          SKIP_WASM_FETCH: "1"
         run: npm run build
 
       - name: Set up Emscripten
