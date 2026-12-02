@@ -60,16 +60,22 @@ const els = {
   nowKindLabel: $<HTMLElement>("#now-kind-label"),
   nowRemaining: $<HTMLElement>("#now-remaining"),
   nowTitle: $<HTMLElement>("#now-title"),
-  nowNextWrap: $<HTMLElement>("#now-next-wrap"),
+  nowYear: $<HTMLElement>("#now-year"),
+  nowNextInline: $<HTMLElement>("#now-next-inline"),
   nowNextText: $<HTMLElement>("#now-next-text"),
+  nowElapsed: $<HTMLElement>("#now-elapsed"),
+  nowDuration: $<HTMLElement>("#now-duration"),
   nowProgressFill: $<HTMLElement>("#now-progress-fill"),
   nowTelemetry: $<HTMLElement>("#now-telemetry"),
+  nowUpnextBlock: $<HTMLElement>("#now-upnext-block"),
+  nowUpnextList: $<HTMLUListElement>("#now-upnext-list"),
   btnWatchFull: $<HTMLButtonElement>("#btn-watch-full"),
   btnViewChannel: $<HTMLButtonElement>("#btn-view-channel"),
   btnChDown: $<HTMLButtonElement>("#btn-ch-down"),
   btnChUp: $<HTMLButtonElement>("#btn-ch-up"),
   btnMute: $<HTMLButtonElement>("#btn-mute"),
   btnCrt: $<HTMLButtonElement>("#btn-crt"),
+  guideChCount: $<HTMLElement>("#guide-ch-count"),
   guideTimeRuler: $<HTMLElement>("#guide-time-ruler"),
   tlPrev: $<HTMLButtonElement>("#tl-prev"),
   tlNow: $<HTMLButtonElement>("#tl-now"),
@@ -150,7 +156,11 @@ player.setAspectMode(aspectMode);
 
 // --- Formatting Helpers ---
 function formatClock(ms = Date.now()): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function formatClockWithSeconds(ms = Date.now()): string {
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
 }
 
 function formatRemaining(sec: number): string {
@@ -292,11 +302,13 @@ function syncControlButtons(): void {
   }
 }
 
+let lastUpNextSig = "";
+
 // --- Now Playing & Guide Rendering ---
 function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | null): void {
   const dial = dialText(ch);
   els.nowDial.textContent = dial;
-  els.nowDial.style.setProperty("--ch-color", ch.color || "#ff6f00");
+  els.nowDial.style.setProperty("--ch-color", ch.color || "#2e67c9");
   els.nowChName.textContent = `${ch.emoji ? `${ch.emoji} ` : ""}${ch.name}`;
   els.nowChDesc.textContent = ch.description || "";
 
@@ -304,7 +316,7 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
   els.chBarCat.textContent = channelCategory(ch.family);
   els.chSchedHeading.textContent = `SCHEDULE · CH ${dial} ${ch.name}`;
 
-  els.osdChannelPill.style.setProperty("--ch-color", ch.color || "#ff6f00");
+  els.osdChannelPill.style.setProperty("--ch-color", ch.color || "#2e67c9");
   els.osdDial.textContent = dial;
   els.osdChName.textContent = ch.name;
 
@@ -312,43 +324,75 @@ function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | nul
 
   if (!schedule) {
     els.nowTitle.textContent = "Loading schedule…";
+    els.nowYear.textContent = "";
     els.osdTitle.textContent = "Loading schedule…";
     els.nowRemaining.textContent = "";
+    els.nowElapsed.textContent = "0:00";
+    els.nowDuration.textContent = "0:00";
     els.nowProgressFill.style.width = "0%";
     els.osdProgressFill.style.width = "0%";
-    els.nowNextWrap.hidden = true;
+    els.nowNextInline.hidden = true;
+    els.nowUpnextBlock.hidden = true;
+    lastUpNextSig = "";
     return;
   }
 
   const now = Date.now();
   const airing = schedule.airing(now);
-  const yearSuffix = airing.program?.year ? ` (${airing.program.year})` : "";
-  const fullTitle = `${airing.title}${yearSuffix}`;
+  const yearStr = airing.program?.year ? String(airing.program.year) : "";
+  const fullTitle = `${airing.title}${yearStr ? ` (${yearStr})` : ""}`;
 
   const kindLabel =
     airing.kind === "video"
-      ? "ON AIR"
+      ? "LIVE"
       : airing.kind === "advertisement"
         ? "COMMERCIAL"
         : airing.kind === "upNext"
           ? "UP NEXT"
           : "BREAK";
 
+  const durSec = Math.max(1, (airing.endMs - airing.startMs) / 1000);
+  const elapsedSec = Math.max(0, Math.min(durSec, (now - airing.startMs) / 1000));
+
   els.nowKindLabel.textContent = kindLabel;
-  els.nowTitle.textContent = fullTitle;
+  els.nowTitle.textContent = airing.title;
+  els.nowYear.textContent = yearStr;
   els.nowRemaining.textContent = formatRemaining(airing.remaining);
+  els.nowElapsed.textContent = formatRuntimeClock(elapsedSec);
+  els.nowDuration.textContent = formatRuntimeClock(durSec);
   els.nowProgressFill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
 
   els.osdTitle.textContent = fullTitle;
   els.osdMeta.textContent = `${kindLabel} · ${formatRemaining(airing.remaining)}`;
   els.osdProgressFill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
 
-  const nextUp = schedule.upcoming(now, 1)[0];
-  if (nextUp) {
-    els.nowNextWrap.hidden = false;
-    els.nowNextText.textContent = `${formatClock(nextUp.startMs)} ${nextUp.title}`;
+  const upcoming = schedule.upcoming(now, 2);
+  if (upcoming.length) {
+    els.nowNextInline.hidden = false;
+    els.nowNextText.textContent = `${formatClock(upcoming[0].startMs)} ${upcoming[0].title}`;
+
+    const upSig = upcoming.map((u) => `${u.id}@${u.startMs}`).join("|");
+    if (upSig !== lastUpNextSig) {
+      lastUpNextSig = upSig;
+      const frag = document.createDocumentFragment();
+      for (const item of upcoming) {
+        const li = document.createElement("li");
+        li.className = "upnext-item";
+        const t = document.createElement("span");
+        t.className = "upnext-time";
+        t.textContent = formatClock(item.startMs);
+        const title = document.createElement("span");
+        title.className = "upnext-title";
+        title.textContent = item.title;
+        li.append(t, title);
+        frag.append(li);
+      }
+      els.nowUpnextList.replaceChildren(frag);
+    }
+    els.nowUpnextBlock.hidden = false;
   } else {
-    els.nowNextWrap.hidden = true;
+    els.nowNextInline.hidden = true;
+    els.nowUpnextBlock.hidden = true;
   }
 }
 
@@ -508,8 +552,7 @@ type GuideRowRefs = {
   li: HTMLLIElement;
   timeline: HTMLDivElement;
   blocksLayer: HTMLDivElement;
-  nowLine: HTMLDivElement;
-  favBtn: HTMLButtonElement;
+  favDot: HTMLSpanElement;
   lastBlocksSig: string;
 };
 
@@ -522,21 +565,10 @@ function updateGuideRowContent(
   now: number,
   startMs: number,
   endMs: number,
-  nowPct: number | null,
 ): void {
   const isActive = currentChannel?.id === ch.id;
   refs.li.classList.toggle("is-active", isActive);
-
-  if (nowPct !== null) {
-    refs.nowLine.hidden = false;
-    refs.nowLine.style.left = `${nowPct.toFixed(2)}%`;
-  } else {
-    refs.nowLine.hidden = true;
-  }
-
-  const isFav = favorites.has(ch.id);
-  refs.favBtn.classList.toggle("is-fav", isFav);
-  refs.favBtn.textContent = isFav ? "★" : "☆";
+  refs.favDot.hidden = !favorites.has(ch.id);
 
   const sched = schedules.get(ch.id);
   const minuteBucket = Math.floor(now / 20_000);
@@ -643,12 +675,13 @@ function renderGuideList(scrollActiveIntoView = false): void {
   const now = Date.now();
   const { startMs, endMs, nowPct } = getTimelineBounds(now);
   renderTimeRuler(startMs, nowPct);
+  els.guideChCount.textContent = list.length ? `${list.length} CH` : "";
 
   if (!list.length) {
     els.guideStatus.hidden = false;
     els.guideStatus.textContent =
       activeCategory === "favs"
-        ? "No favorite channels yet — tap ★ on any channel to pin it here."
+        ? "No favorite channels yet — tap ★ in the top panel to pin a channel here."
         : "No channels in this category.";
     els.guideList.replaceChildren();
     guideRowCache.clear();
@@ -663,7 +696,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
   if (orderKey === renderedChannelOrderKey && guideRowCache.size === list.length) {
     for (const ch of list) {
       const refs = guideRowCache.get(ch.id);
-      if (refs) updateGuideRowContent(refs, ch, now, startMs, endMs, nowPct);
+      if (refs) updateGuideRowContent(refs, ch, now, startMs, endMs);
     }
     if (scrollActiveIntoView && currentChannel) {
       guideRowCache.get(currentChannel.id)?.li.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -679,7 +712,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
     li.className = "guide-row";
     li.dataset.id = ch.id;
 
-    // Channel cell: classic yellow dial + colored emoji icon + yellow name + category
+    // Channel cell: classic yellow dial + colored icon + channel name + subtle category
     const chCell = document.createElement("div");
     chCell.className = "row-ch";
     const dial = document.createElement("span");
@@ -691,13 +724,20 @@ function renderGuideList(scrollActiveIntoView = false): void {
     icon.textContent = ch.emoji || channelMonogram(ch);
     const chMeta = document.createElement("div");
     chMeta.className = "row-ch-meta";
+    const chNameRow = document.createElement("div");
+    chNameRow.className = "row-ch-name-row";
     const chName = document.createElement("span");
     chName.className = "row-ch-name";
     chName.textContent = ch.name;
+    const favDot = document.createElement("span");
+    favDot.className = "row-fav-dot";
+    favDot.textContent = "★";
+    favDot.hidden = !favorites.has(ch.id);
+    chNameRow.append(chName, favDot);
     const chCat = document.createElement("span");
     chCat.className = "row-ch-cat";
     chCat.textContent = channelCategory(ch.family);
-    chMeta.append(chName, chCat);
+    chMeta.append(chNameRow, chCat);
     chCell.append(dial, icon, chMeta);
 
     // Proportional EPG timeline track
@@ -705,23 +745,9 @@ function renderGuideList(scrollActiveIntoView = false): void {
     timeline.className = "row-timeline";
     const blocksLayer = document.createElement("div");
     blocksLayer.className = "tl-blocks-layer";
-    const nowLine = document.createElement("div");
-    nowLine.className = "tl-now-line";
-    timeline.append(blocksLayer, nowLine);
+    timeline.append(blocksLayer);
 
-    // Favorite button cell
-    const favCell = document.createElement("div");
-    favCell.className = "row-fav-cell";
-    const favBtn = document.createElement("button");
-    favBtn.className = "fav-star";
-    favBtn.setAttribute("aria-label", `Favorite ${ch.name}`);
-    favBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleFavorite(ch.id);
-    });
-    favCell.append(favBtn);
-
-    li.append(chCell, timeline, favCell);
+    li.append(chCell, timeline);
     li.addEventListener("click", () => {
       if (currentChannel?.id === ch.id) {
         setViewMode("watch");
@@ -730,8 +756,8 @@ function renderGuideList(scrollActiveIntoView = false): void {
       }
     });
 
-    const refs: GuideRowRefs = { li, timeline, blocksLayer, nowLine, favBtn, lastBlocksSig: "" };
-    updateGuideRowContent(refs, ch, now, startMs, endMs, nowPct);
+    const refs: GuideRowRefs = { li, timeline, blocksLayer, favDot, lastBlocksSig: "" };
+    updateGuideRowContent(refs, ch, now, startMs, endMs);
     guideRowCache.set(ch.id, refs);
     frag.append(li);
   }
@@ -893,9 +919,8 @@ async function hydrateGuideSchedules(list: SpelunkrChannel[]): Promise<void> {
 // --- Live 1-Second Broadcast Clock Tick ---
 setInterval(() => {
   const now = Date.now();
-  const clockStr = formatClock(now);
-  els.liveClock.textContent = clockStr;
-  els.osdClock.textContent = clockStr;
+  els.liveClock.textContent = formatClockWithSeconds(now);
+  els.osdClock.textContent = formatClock(now);
 
   if (currentChannel && currentSchedule) {
     const airing = currentSchedule.airing(now);
@@ -1154,7 +1179,7 @@ els.setHud.addEventListener("change", () => {
 
 // --- Initial Bootstrap ---
 async function bootstrap(): Promise<void> {
-  els.liveClock.textContent = formatClock();
+  els.liveClock.textContent = formatClockWithSeconds();
   els.osdClock.textContent = formatClock();
   syncControlButtons();
 

@@ -3,23 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#1C0A57" />
+  <meta name="theme-color" content="#101d5c" />
   <meta name="description" content="Unofficial Tesla browser client for Spelunkr.tv — 24/7 synchronized retro cable TV from the Internet Archive on a WASM H.264 + WebGL2 engine." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <title>SPELUNKR · Tesla Retro Cable</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body class="mode-guide">
   <div id="app">
-    <!-- Top Cable Guide Bar (visible in Guide Mode) -->
+    <!-- Top Cable Guide Header -->
     <header id="guide-header">
       <div id="brand">
         <span id="brand-mark">SPELUNKR</span>
-        <span id="brand-tag">RETRO CABLE · WASM</span>
+        <span id="brand-tag">TV GUIDE</span>
       </div>
 
       <nav id="category-tabs" aria-label="Channel categories">
@@ -38,30 +38,30 @@
       </div>
 
       <div id="header-right">
-        <span id="live-clock" aria-label="Current time">--:--</span>
-        <button id="settings-btn" class="hdr-btn" aria-label="Settings" title="Settings &amp; Proxy">
-          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-            <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2" />
-            <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        <span id="live-clock" aria-label="Current time">--:--:--</span>
+        <button id="settings-btn" class="hdr-btn" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
           </svg>
         </button>
       </div>
     </header>
 
-    <!-- Main Workspace: 3-State UX (Guide, Channel, Watch) sharing one live WebGL2 canvas -->
+    <!-- Main Workspace: 3-State UX (Guide · Channel · Watch) sharing one live WebGL2 canvas -->
     <div id="workspace">
       <section id="stage-deck">
         <div id="tv-shell" role="region" aria-label="Live broadcast screen">
           <canvas id="stage-canvas"></canvas>
 
-          <!-- Authentic Spelunkr Station Break / Up Next Interstitial Overlay -->
+          <!-- Container-scaled Station Break / Up Next Interstitial Overlay -->
           <div id="bump-overlay" hidden>
             <div id="bump-badge">STATION BREAK</div>
             <div id="bump-text"></div>
             <div id="bump-sub"></div>
           </div>
 
-          <!-- Tuning / Error Status Overlay -->
+          <!-- Container-scaled Tuning / Error Status Overlay -->
           <div id="tune-overlay" hidden>
             <div id="tune-spinner" aria-hidden="true"></div>
             <div id="tune-channel"></div>
@@ -115,36 +115,48 @@
           <button id="preview-expand-hint" aria-label="Watch full screen" title="Watch full screen">⤢</button>
         </div>
 
-        <!-- Inline Now Playing & Controls Strip (Compact in Guide Mode, Expanded in Channel Mode) -->
+        <!-- Broadcast Info & Controls Panel (Compact on short Tesla screens, rich on taller screens & Channel Mode) -->
         <aside id="now-panel" aria-label="Now playing">
           <div id="now-header">
             <span id="now-dial">--</span>
             <h1 id="now-ch-name">LOADING LINEUP…</h1>
-            <button id="now-fav" class="fav-star" aria-label="Toggle favorite">☆</button>
+            <button id="now-fav" class="fav-star" aria-label="Toggle favorite" title="Favorite channel">☆</button>
             <div class="now-kicker">
               <span class="on-air-dot" aria-hidden="true"></span>
-              <span id="now-kind-label">ON AIR</span>
+              <span id="now-kind-label">LIVE</span>
               <span id="now-remaining"></span>
             </div>
           </div>
 
-          <p id="now-ch-desc" class="channel-only-desc"></p>
+          <p id="now-ch-desc" class="now-desc"></p>
 
           <div id="now-program">
             <div id="now-prog-row">
-              <div id="now-title">—</div>
-              <div id="now-next-wrap" hidden>
+              <div id="now-title-wrap">
+                <span id="now-title">—</span>
+                <span id="now-year"></span>
+              </div>
+              <div id="now-next-inline" hidden>
                 <span class="upcoming-label">NEXT</span>
                 <span id="now-next-text"></span>
               </div>
             </div>
-            <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
+            <div id="now-progress-row">
+              <span id="now-elapsed">0:00</span>
+              <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
+              <span id="now-duration">0:00</span>
+            </div>
             <div id="now-telemetry" hidden></div>
           </div>
 
+          <div id="now-upnext-block" hidden>
+            <div class="upnext-head">UP NEXT</div>
+            <ul id="now-upnext-list"></ul>
+          </div>
+
           <div id="now-actions">
-            <button id="btn-watch-full" class="act-btn act-primary">▶ WATCH</button>
-            <button id="btn-view-channel" class="act-btn">CHANNEL</button>
+            <button id="btn-watch-full" class="act-btn act-watch">▶ WATCH</button>
+            <button id="btn-view-channel" class="act-btn act-channel">VIEW CHANNEL</button>
             <button id="btn-ch-down" class="act-btn">CH −</button>
             <button id="btn-ch-up" class="act-btn">CH +</button>
             <button id="btn-mute" class="act-btn">🔊 SOUND</button>
@@ -157,15 +169,14 @@
       <main id="guide-grid-wrap">
         <div id="guide-col-head">
           <div class="col-ch-head">
-            <span>CHANNEL</span>
             <div class="tl-nav" role="group" aria-label="Guide timeline navigation">
               <button id="tl-prev" class="tl-nav-btn" aria-label="Earlier" title="Earlier (30m)">◀</button>
               <button id="tl-now" class="tl-nav-btn tl-now-btn" aria-label="Jump to now" title="Jump to Now">NOW</button>
               <button id="tl-next" class="tl-nav-btn" aria-label="Later" title="Later (30m)">▶</button>
             </div>
+            <span id="guide-ch-count"></span>
           </div>
           <div id="guide-time-ruler" aria-label="Schedule timeline"></div>
-          <span class="col-fav">★</span>
         </div>
         <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>
         <ol id="guide-list" aria-label="Channel guide"></ol>
@@ -212,7 +223,7 @@
       </p>
 
       <div id="settings-actions">
-        <button id="btn-settings-close" class="act-btn act-primary">DONE</button>
+        <button id="btn-settings-close" class="act-btn act-watch">DONE</button>
       </div>
     </div>
   </div>
