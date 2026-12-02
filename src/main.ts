@@ -48,6 +48,7 @@ const els = {
   osdAspect: $<HTMLButtonElement>("#osd-aspect"),
   osdHudBtn: $<HTMLButtonElement>("#osd-hud-btn"),
   osdFullscreen: $<HTMLButtonElement>("#osd-fullscreen"),
+  soundUnlockPill: $<HTMLButtonElement>("#sound-unlock-pill"),
   previewExpandHint: $<HTMLButtonElement>("#preview-expand-hint"),
   nowDial: $<HTMLElement>("#now-dial"),
   nowChName: $<HTMLElement>("#now-ch-name"),
@@ -103,7 +104,7 @@ applyProxyHash();
 
 const client = new SpelunkrClient(localStorage.getItem(LS_PROXY) ?? "");
 const player = new WasmMp4Player(els.canvas);
-const bumpAudio = new BumpAudioPlayer();
+const bumpAudio = new BumpAudioPlayer(() => player.getAudioContext());
 
 let channels: SpelunkrChannel[] = [];
 const schedules = new Map<string, ChannelSchedule>();
@@ -197,6 +198,14 @@ function flashZapBanner(ch: SpelunkrChannel): void {
   }, 2600);
 }
 
+function syncSoundUnlockBadge(): void {
+  els.soundUnlockPill.hidden = !player.isAudioSuspended || player.muted;
+}
+
+player.onAudioStateChange(() => {
+  syncSoundUnlockBadge();
+});
+
 function syncControlButtons(): void {
   const muted = player.muted;
   els.btnMute.textContent = muted ? "MUTED" : "SOUND";
@@ -224,6 +233,7 @@ function syncControlButtons(): void {
     els.nowFav.textContent = isFav ? "★" : "☆";
     els.nowFav.classList.toggle("is-fav", isFav);
   }
+  syncSoundUnlockBadge();
 }
 
 // --- Now Playing & Guide Rendering ---
@@ -343,7 +353,7 @@ function renderGuideList(): void {
     chMeta.append(chName, chCat);
     chCell.append(dial, chMeta);
 
-    // On Now cell
+    // On Now + inline Up Next cell
     const nowCell = document.createElement("div");
     nowCell.className = "row-now";
     const nowTitle = document.createElement("span");
@@ -359,21 +369,20 @@ function renderGuideList(): void {
       fill.style.width = `${(airing.progress * 100).toFixed(0)}%`;
       bar.append(fill);
       const rem = document.createElement("span");
+      rem.className = "row-rem";
       rem.textContent = formatRemaining(airing.remaining);
       nowSub.append(bar, rem);
     }
+    if (up) {
+      const nextInline = document.createElement("span");
+      nextInline.className = "row-next-inline";
+      const nextTime = document.createElement("span");
+      nextTime.className = "row-next-time";
+      nextTime.textContent = `· ${formatClock(up.startMs)}`;
+      nextInline.append(nextTime, document.createTextNode(up.title));
+      nowSub.append(nextInline);
+    }
     nowCell.append(nowTitle, nowSub);
-
-    // Up Next cell
-    const nextCell = document.createElement("div");
-    nextCell.className = "row-next";
-    const nextTitle = document.createElement("span");
-    nextTitle.className = "row-prog-title";
-    nextTitle.textContent = up ? up.title : "—";
-    const nextSub = document.createElement("div");
-    nextSub.className = "row-prog-sub";
-    nextSub.textContent = up ? formatClock(up.startMs) : "";
-    nextCell.append(nextTitle, nextSub);
 
     // Favorite button cell
     const favCell = document.createElement("div");
@@ -389,7 +398,7 @@ function renderGuideList(): void {
     });
     favCell.append(favBtn);
 
-    li.append(chCell, nowCell, nextCell, favCell);
+    li.append(chCell, nowCell, favCell);
     li.addEventListener("click", () => {
       if (currentChannel?.id === ch.id) {
         setViewMode("watch");
@@ -482,6 +491,10 @@ async function playCurrentAiring(ch: SpelunkrChannel, schedule: ChannelSchedule,
 }
 
 async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> {
+  // Synchronously unlock Web Audio inside user activation before any async network awaits
+  player.unlockAudio();
+  bumpAudio.unlock();
+
   const gen = ++tuneGeneration;
   currentChannel = ch;
   currentSchedule = null;
@@ -571,7 +584,27 @@ setInterval(() => {
   if (viewMode === "guide" && channels.length) renderGuideList();
 }, 20_000);
 
+// --- Global User-Gesture Audio Unlock ---
+// Browsers block Web Audio on initial page load until a tap/click/keypress.
+// Unlock our shared AudioContext synchronously on the very first interaction anywhere.
+const unlockOnGesture = () => {
+  player.unlockAudio();
+  bumpAudio.unlock();
+  syncSoundUnlockBadge();
+};
+window.addEventListener("pointerdown", unlockOnGesture, { capture: true, passive: true });
+window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: true });
+
 // --- Event Wiring ---
+els.soundUnlockPill.addEventListener("click", (e) => {
+  e.stopPropagation();
+  player.setMuted(false);
+  bumpAudio.setMuted(false);
+  player.unlockAudio();
+  bumpAudio.unlock();
+  syncControlButtons();
+});
+
 els.categoryTabs.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".cat-btn");
   if (!btn) return;

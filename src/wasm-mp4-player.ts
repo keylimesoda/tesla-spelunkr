@@ -111,8 +111,10 @@ class NativeAacAudio {
   private _status = "audio probe";
   private _muted = false;
   private gainLinear = 1;
+  private ownsContext = true;
+  private activeSources = new Set<AudioBufferSourceNode>();
 
-  constructor(muted: boolean, gainDb = 0) {
+  constructor(muted: boolean, gainDb = 0, sharedContext?: AudioContext | null) {
     this._muted = muted;
     this.gainLinear = Math.min(2.0, Math.max(0.1, Math.pow(10, gainDb / 20)));
 
@@ -121,7 +123,7 @@ class NativeAacAudio {
     this.decoderCtor = globalAny.AudioDecoder;
     this.encodedChunkCtor = globalAny.EncodedAudioChunk;
 
-    if (!ContextCtor) {
+    if (!ContextCtor && !sharedContext) {
       this._status = "Web Audio unavailable";
       return;
     }
@@ -131,7 +133,8 @@ class NativeAacAudio {
     }
 
     try {
-      const context = new ContextCtor({ latencyHint: "interactive" }) as AudioContext;
+      const context = sharedContext ?? (new ContextCtor({ latencyHint: "interactive" }) as AudioContext);
+      this.ownsContext = !sharedContext;
       const gain = context.createGain();
       gain.gain.value = muted ? 0 : this.gainLinear;
       gain.connect(context.destination);
@@ -154,6 +157,10 @@ class NativeAacAudio {
 
   get isClockRunning(): boolean {
     return !this.context || !this.configured || this.context.state === "running";
+  }
+
+  get isSuspended(): boolean {
+    return !!this.context && this.context.state === "suspended";
   }
 
   get bufferedAheadSeconds(): number {
@@ -184,11 +191,31 @@ class NativeAacAudio {
   }
 
   resume(): void {
-    if (this.context) void this.context.resume().catch(() => {});
+    if (this.context && this.context.state !== "running") {
+      void this.context.resume().catch(() => {});
+    }
   }
 
   suspend(): void {
-    if (this.context) void this.context.suspend().catch(() => {});
+    if (this.context && this.context.state === "running") {
+      void this.context.suspend().catch(() => {});
+    }
+  }
+
+  clearScheduledSources(): void {
+    for (const src of this.activeSources) {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // Best effort.
+      }
+    }
+    this.activeSources.clear();
+    this.pendingAudio = null;
+    this.baseMediaSeconds = null;
+    this.clockEpochs = [];
+    this.scheduledUntil = this.context?.currentTime ?? 0;
   }
 
   disable(reason: string): void {
@@ -448,7 +475,9 @@ class NativeAacAudio {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(gain);
+      this.activeSources.add(source);
       source.onended = () => {
+        this.activeSources.delete(source);
         source.disconnect();
       };
       source.start(startAt, offsetSeconds);
@@ -488,6 +517,7 @@ class NativeAacAudio {
   }
 
   stop(): void {
+    this.clearScheduledSources();
     if (this.decoder) {
       try {
         this.decoder.close();
@@ -496,11 +526,20 @@ class NativeAacAudio {
       }
       this.decoder = null;
     }
+    if (this.gain) {
+      try {
+        this.gain.disconnect();
+      } catch {
+        // Best effort.
+      }
+      this.gain = null;
+    }
     if (this.context) {
-      void this.context.close().catch(() => {});
+      if (this.ownsContext) {
+        void this.context.close().catch(() => {});
+      }
       this.context = null;
     }
-    this.gain = null;
     this.pendingAudio = null;
     this.stagingPlanes = [];
     this.stagingCapacity = 0;
@@ -808,12 +847,15 @@ class YuvRenderer {
 // --- Web Audio Bump Music / Overlay Player ---
 export class BumpAudioPlayer {
   private context: AudioContext | null = null;
+  private ownsContext = true;
   private gain: GainNode | null = null;
   private source: AudioBufferSourceNode | null = null;
   private currentId: string | null = null;
   private abort: AbortController | null = null;
   private muted = false;
   private volume = 0.3;
+
+  constructor(private readonly getSharedContext?: () => AudioContext | null) {}
 
   setMuted(muted: boolean): void {
     this.muted = muted;
@@ -831,9 +873,11 @@ export class BumpAudioPlayer {
     this.abort = ctrl;
 
     try {
+      const shared = this.getSharedContext?.() ?? null;
       const ContextCtor = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
-      if (!ContextCtor) return;
-      const ctx = new ContextCtor() as AudioContext;
+      if (!shared && !ContextCtor) return;
+      const ctx = shared ?? (new ContextCtor() as AudioContext);
+      this.ownsContext = !shared;
       const gain = ctx.createGain();
       gain.gain.value = this.muted ? 0 : volume;
       gain.connect(ctx.destination);
@@ -871,11 +915,26 @@ export class BumpAudioPlayer {
       }
       this.source = null;
     }
+    if (this.gain) {
+      try {
+        this.gain.disconnect();
+      } catch {
+        // Best effort.
+      }
+      this.gain = null;
+    }
     if (this.context) {
-      void this.context.close().catch(() => {});
+      if (this.ownsContext) {
+        void this.context.close().catch(() => {});
+      }
       this.context = null;
     }
-    this.gain = null;
+  }
+
+  unlock(): void {
+    if (this.context && this.context.state !== "running") {
+      void this.context.resume().catch(() => {});
+    }
   }
 }
 
@@ -891,6 +950,7 @@ export type LoadMp4Options = {
 export class WasmMp4Player {
   private renderer: YuvRenderer | null = null;
   private libav: any = null;
+  private sharedAudioContext: AudioContext | null = null;
   private audio: NativeAacAudio | null = null;
   private generation = 0;
   private isPaused = false;
@@ -899,8 +959,63 @@ export class WasmMp4Player {
   private crtEnabled = true;
   private abortController: AbortController | null = null;
   private wakeDecode: (() => void) | null = null;
+  private onAudioStateChangeCb: ((suspended: boolean) => void) | null = null;
+  private onAudioUnlockActive: (() => void) | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {}
+
+  onAudioStateChange(cb: (suspended: boolean) => void): void {
+    this.onAudioStateChangeCb = cb;
+  }
+
+  getAudioContext(): AudioContext | null {
+    return this.ensureAudioContext();
+  }
+
+  private ensureAudioContext(): AudioContext | null {
+    if (this.sharedAudioContext && this.sharedAudioContext.state !== "closed") {
+      return this.sharedAudioContext;
+    }
+    const ContextCtor = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
+    if (!ContextCtor) return null;
+    try {
+      const ctx = new ContextCtor({ latencyHint: "interactive" }) as AudioContext;
+      ctx.addEventListener("statechange", () => {
+        const suspended = ctx.state === "suspended";
+        this.onAudioStateChangeCb?.(suspended);
+        if (ctx.state === "running") {
+          this.onAudioUnlockActive?.();
+        }
+      });
+      this.sharedAudioContext = ctx;
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Call synchronously inside any user click/tap/keydown gesture to permanently unlock Web Audio. */
+  unlockAudio(): void {
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+    if (ctx.state !== "running") {
+      void ctx
+        .resume()
+        .then(() => {
+          this.onAudioStateChangeCb?.(ctx.state === "suspended");
+          if (ctx.state === "running") {
+            this.onAudioUnlockActive?.();
+          }
+        })
+        .catch(() => {});
+    } else {
+      this.onAudioStateChangeCb?.(false);
+    }
+  }
+
+  get isAudioSuspended(): boolean {
+    return !!this.sharedAudioContext && this.sharedAudioContext.state === "suspended";
+  }
 
   get paused(): boolean {
     return this.isPaused;
@@ -912,6 +1027,7 @@ export class WasmMp4Player {
 
   play(): void {
     this.isPaused = false;
+    this.unlockAudio();
     this.audio?.resume();
     this.wakeDecode?.();
   }
@@ -928,6 +1044,7 @@ export class WasmMp4Player {
 
   setMuted(muted: boolean): void {
     this.isMuted = muted;
+    if (!muted) this.unlockAudio();
     this.audio?.setMuted(muted);
   }
 
@@ -948,6 +1065,7 @@ export class WasmMp4Player {
     this.abortController = null;
     this.wakeDecode?.();
     this.wakeDecode = null;
+    this.onAudioUnlockActive = null;
     this.audio?.stop();
     this.audio = null;
     this.renderer?.clear();
@@ -971,8 +1089,10 @@ export class WasmMp4Player {
       if (generation === this.generation) opts.onStatus?.(t);
     };
 
-    // Prime AudioContext synchronously on the user-click gesture
-    this.audio = new NativeAacAudio(this.isMuted, opts.gainDb ?? 0);
+    // Reuse the shared AudioContext so once unlocked by any tap, all channel switches play sound immediately
+    const sharedCtx = this.ensureAudioContext();
+    this.audio = new NativeAacAudio(this.isMuted, opts.gainDb ?? 0, sharedCtx);
+    this.onAudioStateChangeCb?.(this.isAudioSuspended);
     emit({ phase: "loading", message: "Loading WASM H.264 decoder…" });
 
     await loadLibAV();
@@ -1053,6 +1173,8 @@ export class WasmMp4Player {
     let heldFrames = 0;
     let decodeMs = 0;
     let lastMediaSeconds: number | null = null;
+    let lastPresentedMediaSec: number | null = null;
+    let audioSyncedOnce = !this.isAudioSuspended;
     let estimatedFrameMs = 1000 / 29.97;
     let avDriftMs = 0;
     let avDriftEma = 0;
@@ -1077,6 +1199,26 @@ export class WasmMp4Player {
     type QueuedVideoFrame = { frame: any; mediaSeconds: number | null };
     const frameQueue: QueuedVideoFrame[] = [];
     const presentationTimes: number[] = [];
+
+    // If AudioContext unlocks via user tap after video already began playing,
+    // clear stale suspended audio buffers and cleanly re-anchor to the live video frame.
+    this.onAudioUnlockActive = () => {
+      if (generation !== this.generation || audioSyncedOnce) return;
+      audioSyncedOnce = true;
+      if (!audioTrack || !this.audio) return;
+      if (syncState === "running" || syncState === "armed") {
+        const anchorMedia = lastPresentedMediaSec ?? frameQueue[0]?.mediaSeconds ?? actualStartSec;
+        this.audio.clearScheduledSources();
+        audioIdx = findAudioSampleAtOrAfter(audioTrack, Math.max(0, anchorMedia));
+        this.audio.setMasterClock(anchorMedia, performance.now() + 90);
+        avDriftMs = 0;
+        avDriftEma = 0;
+        hasDriftSample = false;
+        holdingForAudio = false;
+        resumeWaitStartedAt = null;
+        this.wakeDecode?.();
+      }
+    };
 
     const waitForWork = (maxMs: number): Promise<void> => {
       if (generation !== this.generation || signal.aborted) return Promise.resolve();
@@ -1105,15 +1247,21 @@ export class WasmMp4Player {
       if (!this.isPaused && frameQueue.length && syncState === "waiting") {
         if (syncWaitStartedAt === null) syncWaitStartedAt = now;
         const headMediaSeconds = frameQueue[0].mediaSeconds;
+        const audioSuspended = !!this.audio?.isSuspended;
         const audioReady =
           !audioTrack ||
+          audioSuspended ||
           (headMediaSeconds !== null && this.audio?.readyForVideo(headMediaSeconds, 0.35));
         const timedOut = now - syncWaitStartedAt >= 3500;
 
         if (audioReady || timedOut) {
-          const leadMs = audioReady && audioTrack ? (this.audio?.recommendedLeadMs() ?? 250) : 50;
+          const leadMs =
+            audioReady && audioTrack && !audioSuspended ? (this.audio?.recommendedLeadMs() ?? 250) : 50;
           videoStartWallMs = now + leadMs;
-          if (headMediaSeconds !== null) this.audio?.setMasterClock(headMediaSeconds, videoStartWallMs);
+          if (!audioSuspended && headMediaSeconds !== null) {
+            this.audio?.setMasterClock(headMediaSeconds, videoStartWallMs);
+            audioSyncedOnce = true;
+          }
           syncState = "armed";
           cadenceBudgetMs = 0;
         }
@@ -1132,6 +1280,7 @@ export class WasmMp4Player {
 
       const waitingForAudioResume =
         !this.isPaused &&
+        audioSyncedOnce &&
         syncState === "running" &&
         !!audioTrack &&
         !!this.audio &&
@@ -1246,6 +1395,9 @@ export class WasmMp4Player {
         const renderMs = performance.now() - renderStart;
         renderMsEma = renderMsEma ? renderMsEma * 0.9 + renderMs * 0.1 : renderMs;
         presentedFrames++;
+        if (queued.mediaSeconds !== null) {
+          lastPresentedMediaSec = queued.mediaSeconds;
+        }
 
         const presentedAt = performance.now();
         presentationTimes.push(presentedAt);
@@ -1341,7 +1493,7 @@ export class WasmMp4Player {
       let didWork = false;
 
       // 1. Keep WebCodecs AAC fed (~1.0s ahead of current playback or preroll)
-      if (audioTrack && this.audio && audioIdx < audioTrack.count) {
+      if (audioTrack && this.audio && !this.audio.isSuspended && audioIdx < audioTrack.count) {
         const audioAhead = this.audio.bufferedAheadSeconds;
         const needsPreroll =
           syncState === "waiting" &&

@@ -42,119 +42,125 @@
       </div>
     </header>
 
-    <!-- Upper Split Deck (Monitor + Now Playing Deck in Guide Mode; Fullscreen Stage in Watch Mode) -->
-    <section id="stage-deck">
-      <div id="tv-shell" role="region" aria-label="Live broadcast screen">
-        <canvas id="stage-canvas"></canvas>
+    <!-- Main Workspace: 2-Column Landscape Split in Guide Mode, Full-Bleed in Watch Mode -->
+    <div id="workspace">
+      <section id="stage-deck">
+        <div id="tv-shell" role="region" aria-label="Live broadcast screen">
+          <canvas id="stage-canvas"></canvas>
 
-        <!-- Authentic Spelunkr Station Break / Up Next Interstitial Overlay -->
-        <div id="bump-overlay" hidden>
-          <div id="bump-badge">STATION BREAK</div>
-          <div id="bump-text"></div>
-          <div id="bump-sub"></div>
-        </div>
+          <!-- Authentic Spelunkr Station Break / Up Next Interstitial Overlay -->
+          <div id="bump-overlay" hidden>
+            <div id="bump-badge">STATION BREAK</div>
+            <div id="bump-text"></div>
+            <div id="bump-sub"></div>
+          </div>
 
-        <!-- Tuning / Error Status Overlay -->
-        <div id="tune-overlay" hidden>
-          <div id="tune-spinner" aria-hidden="true"></div>
-          <div id="tune-channel"></div>
-          <div id="tune-msg">Tuning…</div>
-        </div>
+          <!-- Tuning / Error Status Overlay -->
+          <div id="tune-overlay" hidden>
+            <div id="tune-spinner" aria-hidden="true"></div>
+            <div id="tune-channel"></div>
+            <div id="tune-msg">Tuning…</div>
+          </div>
 
-        <!-- Classic Cable Box Channel Zap Flash (Watch Mode) -->
-        <div id="zap-osd" hidden>
-          <span id="zap-num">CH --</span>
-          <span id="zap-name"></span>
-        </div>
+          <!-- Classic Cable Box Channel Zap Flash (Watch Mode) -->
+          <div id="zap-osd" hidden>
+            <span id="zap-num">CH --</span>
+            <span id="zap-name"></span>
+          </div>
 
-        <!-- Watch Mode Auto-Hiding Tesla Touch OSD -->
-        <div id="watch-osd" class="visible">
-          <div id="osd-top">
-            <div id="osd-channel-pill">
-              <span id="osd-dial">--</span>
-              <span id="osd-ch-name">SPELUNKR</span>
-            </div>
-            <div id="osd-show-info">
-              <div id="osd-title">Select a channel</div>
-              <div id="osd-meta-row">
-                <span id="osd-meta">LIVE BROADCAST</span>
-                <div id="osd-progress-track"><div id="osd-progress-fill"></div></div>
+          <!-- Watch Mode Auto-Hiding Tesla Touch OSD -->
+          <div id="watch-osd" class="visible">
+            <div id="osd-top">
+              <div id="osd-channel-pill">
+                <span id="osd-dial">--</span>
+                <span id="osd-ch-name">SPELUNKR</span>
               </div>
-              <div id="osd-hud" hidden></div>
+              <div id="osd-show-info">
+                <div id="osd-title">Select a channel</div>
+                <div id="osd-meta-row">
+                  <span id="osd-meta">LIVE BROADCAST</span>
+                  <div id="osd-progress-track"><div id="osd-progress-fill"></div></div>
+                </div>
+                <div id="osd-hud" hidden></div>
+              </div>
+              <div id="osd-clock">--:--</div>
             </div>
-            <div id="osd-clock">--:--</div>
-          </div>
 
-          <div id="osd-bottom">
-            <div class="osd-group">
-              <button id="osd-ch-down" class="osd-btn osd-surf" aria-label="Previous channel">◀ CH −</button>
-              <button id="osd-ch-up" class="osd-btn osd-surf" aria-label="Next channel">CH + ▶</button>
+            <div id="osd-bottom">
+              <div class="osd-group">
+                <button id="osd-ch-down" class="osd-btn osd-surf" aria-label="Previous channel">◀ CH −</button>
+                <button id="osd-ch-up" class="osd-btn osd-surf" aria-label="Next channel">CH + ▶</button>
+              </div>
+
+              <div class="osd-group">
+                <button id="osd-guide" class="osd-btn osd-primary">TV GUIDE</button>
+                <button id="osd-play" class="osd-btn">PAUSE</button>
+                <button id="osd-mute" class="osd-btn">SOUND ON</button>
+                <button id="osd-crt" class="osd-btn active">CRT</button>
+                <button id="osd-aspect" class="osd-btn">FIT</button>
+                <button id="osd-hud-btn" class="osd-btn">HUD</button>
+                <button id="osd-fullscreen" class="osd-btn">FULL</button>
+              </div>
             </div>
+          </div>
 
-            <div class="osd-group">
-              <button id="osd-guide" class="osd-btn osd-primary">TV GUIDE</button>
-              <button id="osd-play" class="osd-btn">PAUSE</button>
-              <button id="osd-mute" class="osd-btn">SOUND ON</button>
-              <button id="osd-crt" class="osd-btn active">CRT</button>
-              <button id="osd-aspect" class="osd-btn">FIT</button>
-              <button id="osd-hud-btn" class="osd-btn">HUD</button>
-              <button id="osd-fullscreen" class="osd-btn">FULL</button>
+          <!-- Browser autoplay sound-unlock badge -->
+          <button id="sound-unlock-pill" hidden>🔇 TAP FOR SOUND</button>
+
+          <!-- Tap hint in Guide preview -->
+          <button id="preview-expand-hint" aria-label="Expand to full screen">FULL SCREEN ⤢</button>
+        </div>
+
+        <!-- Guide Mode Left-Column Now Playing & Tesla Controls Panel -->
+        <aside id="now-panel" aria-label="Now playing">
+          <div id="now-header">
+            <span id="now-dial">--</span>
+            <div id="now-ch-wrap">
+              <h1 id="now-ch-name">LOADING LINEUP…</h1>
+              <p id="now-ch-desc"></p>
+            </div>
+            <button id="now-fav" class="fav-star" aria-label="Toggle favorite">☆</button>
+          </div>
+
+          <div id="now-program">
+            <div class="now-kicker">
+              <span class="on-air-dot" aria-hidden="true"></span>
+              <span id="now-kind-label">ON AIR NOW</span>
+              <span id="now-remaining"></span>
+            </div>
+            <div id="now-title">—</div>
+            <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
+            <div id="now-telemetry" hidden></div>
+          </div>
+
+          <div id="now-upcoming">
+            <span class="upcoming-label">NEXT</span>
+            <ul id="upcoming-list"></ul>
+          </div>
+
+          <div id="now-actions">
+            <button id="btn-watch-full" class="act-btn act-primary">WATCH FULL SCREEN</button>
+            <div class="act-row-sub">
+              <button id="btn-ch-down" class="act-btn">CH −</button>
+              <button id="btn-ch-up" class="act-btn">CH +</button>
+              <button id="btn-mute" class="act-btn">SOUND</button>
+              <button id="btn-crt" class="act-btn active">CRT</button>
             </div>
           </div>
+        </aside>
+      </section>
+
+      <!-- Full-Height Prevue-Style Cable Guide Grid (Right Column in Guide Mode) -->
+      <main id="guide-grid-wrap">
+        <div id="guide-col-head">
+          <span class="col-ch">CHANNEL</span>
+          <span class="col-now">ON AIR NOW &amp; UP NEXT</span>
+          <span class="col-fav">★</span>
         </div>
-
-        <!-- Tap hint in Guide preview -->
-        <button id="preview-expand-hint" aria-label="Expand to full screen">TAP FOR FULL SCREEN</button>
-      </div>
-
-      <!-- Guide Mode Right-Side Now Playing & Tesla Controls Panel -->
-      <aside id="now-panel" aria-label="Now playing">
-        <div id="now-header">
-          <span id="now-dial">--</span>
-          <div id="now-ch-wrap">
-            <h1 id="now-ch-name">LOADING LINEUP…</h1>
-            <p id="now-ch-desc"></p>
-          </div>
-          <button id="now-fav" class="fav-star" aria-label="Toggle favorite">☆</button>
-        </div>
-
-        <div id="now-program">
-          <div class="now-kicker">
-            <span class="on-air-dot" aria-hidden="true"></span>
-            <span id="now-kind-label">ON AIR NOW</span>
-            <span id="now-remaining"></span>
-          </div>
-          <div id="now-title">—</div>
-          <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
-          <div id="now-telemetry"></div>
-        </div>
-
-        <div id="now-upcoming">
-          <div class="upcoming-label">UP NEXT</div>
-          <ul id="upcoming-list"></ul>
-        </div>
-
-        <div id="now-actions">
-          <button id="btn-watch-full" class="act-btn act-primary">WATCH FULL</button>
-          <button id="btn-ch-down" class="act-btn">CH −</button>
-          <button id="btn-ch-up" class="act-btn">CH +</button>
-          <button id="btn-mute" class="act-btn">MUTE</button>
-          <button id="btn-crt" class="act-btn active">CRT</button>
-        </div>
-      </aside>
-    </section>
-
-    <!-- Bottom Prevue-Style Cable Guide Grid (Guide Mode) -->
-    <main id="guide-grid-wrap">
-      <div id="guide-col-head">
-        <span class="col-ch">CHANNEL</span>
-        <span class="col-now">ON AIR NOW</span>
-        <span class="col-next">UP NEXT</span>
-        <span class="col-fav">★</span>
-      </div>
-      <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>
-      <ol id="guide-list" aria-label="Channel guide"></ol>
-    </main>
+        <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>
+        <ol id="guide-list" aria-label="Channel guide"></ol>
+      </main>
+    </div>
   </div>
 
   <!-- Settings Sheet -->
