@@ -1592,11 +1592,13 @@ body.mode-guide #zap-osd {
   grid-template-columns: 74px minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
+  min-height: 44px;
   padding: 9px 11px;
   border-radius: 8px;
   background: rgba(11, 55, 99, 0.62);
   border: 1px solid rgba(136, 218, 252, 0.14);
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .drawer-row.is-live {
