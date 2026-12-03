@@ -25,6 +25,17 @@
   --text: #eef3ff;
   --text-dim: #9db4e6;
   --live-red: #ff4558;
+  --shadow-text: 1px 1px 0 #000, -1px 0 0 rgba(0, 0, 0, 0.55), 0 -1px 0 rgba(0, 0, 0, 0.55);
+  --shadow-chyron:
+    2px 2px 0 #000,
+    -1px -1px 0 #000,
+    0 -1px 0 #000,
+    1px -1px 0 #000,
+    1px 0 0 #000,
+    1px 1px 0 #000,
+    0 1px 0 #000,
+    -1px 1px 0 #000,
+    -1px 0 0 #000;
   --font-display: "Saira Extra Condensed", "Barlow Condensed", "DIN Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -49,6 +60,7 @@ body {
   color: var(--text);
   font-family: var(--font-display);
   font-weight: 400;
+  text-shadow: var(--shadow-text);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   touch-action: manipulation;
@@ -90,7 +102,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--yellow);
-  text-shadow: 1px 2px 0 rgba(0, 0, 0, 0.65);
+  text-shadow: var(--shadow-chyron);
 }
 
 #brand-tag {
@@ -330,6 +342,7 @@ body {
   letter-spacing: 0.12em;
   color: #101842;
   background: var(--yellow);
+  text-shadow: none;
   padding: clamp(1px, 1.2cqh, 4px) clamp(6px, 2cqi, 14px);
   border-radius: 2px;
   white-space: nowrap;
@@ -348,7 +361,7 @@ body {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  text-shadow: var(--shadow-chyron);
 }
 
 #bump-sub {
@@ -398,6 +411,7 @@ body {
   font-weight: 500;
   letter-spacing: 0.05em;
   color: var(--yellow);
+  text-shadow: var(--shadow-chyron);
   max-width: 95%;
   white-space: nowrap;
   overflow: hidden;
@@ -461,6 +475,7 @@ body {
   letter-spacing: -0.01em;
   line-height: 1.02;
   color: var(--yellow);
+  text-shadow: var(--shadow-chyron);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -964,7 +979,7 @@ body {
   letter-spacing: -0.02em;
   line-height: 1;
   text-align: right;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.72);
+  text-shadow: var(--shadow-chyron);
   flex-shrink: 0;
 }
 
@@ -1018,7 +1033,7 @@ body {
   font-weight: 400;
   letter-spacing: -0.015em;
   color: #ffef40;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+  text-shadow: var(--shadow-text);
   white-space: nowrap;
   will-change: transform;
 }
@@ -1293,6 +1308,7 @@ body {
   letter-spacing: 0.06em;
   color: #101842;
   background: var(--yellow);
+  text-shadow: none;
   padding: 1px 5px;
   border-radius: 2px;
 }
@@ -1459,6 +1475,7 @@ body.mode-guide #zap-osd {
   font-size: 32px;
   font-weight: 500;
   color: var(--yellow);
+  text-shadow: var(--shadow-chyron);
 }
 
 #zap-name {
