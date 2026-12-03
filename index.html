@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#131210" />
+  <meta name="description" content="ArchiveTV — Tesla-native 24/7 archival television console streaming Internet Archive video via WebAssembly H.264 and WebGL2." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>ArchiveTV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/index-BzVqC68U.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BJUmitIc.css">
+</head>
+<body class="mode-watch">
+  <div id="app">
+    <div id="workspace">
+      <!-- Sculpted Top Broadcast Console Strip (Becomes Fullscreen Stage in Watch Mode) -->
+      <section id="console-strip">
+        <!-- Single Persistent WebGL2 Broadcast Monitor (Recessed BVM Bezel in Guide / Fullscreen Cinema in Watch) -->
+        <div id="tv-shell" role="region" aria-label="Live broadcast screen">
+          <div id="bvm-aperture">
+            <canvas id="stage-canvas"></canvas>
+
+            <!-- Authentic 210ms CRT Tune-Sync Phosphor Pulse -->
+            <div id="tune-flash" aria-hidden="true"></div>
+
+            <!-- Guide Mode Monitor Corner Tally & Expand Badges -->
+            <div id="bvm-live-badge" aria-hidden="true">
+              <span class="tally-dot tally-sm"></span>
+              <span>LIVE</span>
+            </div>
+            <button id="bvm-full-badge" aria-label="Watch full screen" title="Watch full screen">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+              </svg>
+              <span>FULL</span>
+            </button>
+
+            <!-- Container-Scaled Station Break / Up Next Interstitial -->
+            <div id="bump-overlay" hidden>
+              <div id="bump-badge">STATION BREAK</div>
+              <div id="bump-text"></div>
+              <div id="bump-sub"></div>
+            </div>
+
+            <!-- Container-Scaled Tuning / Loading Overlay -->
+            <div id="tune-overlay" hidden>
+              <div id="tune-spinner" aria-hidden="true"></div>
+              <div id="tune-channel"></div>
+              <div id="tune-msg">Tuning broadcast…</div>
+            </div>
+
+            <!-- Studio Corner OSD Channel Stamp (Watch Mode swipe/surf when Whisper Console is asleep) -->
+            <div id="zap-osd" hidden>
+              <div class="zap-dial-col">
+                <span class="zap-ch-lbl">CH</span>
+                <span id="zap-num">01</span>
+              </div>
+              <div class="zap-meta">
+                <div class="zap-name-row">
+                  <span class="tally-dot"></span>
+                  <span id="zap-name">ARCHIVETV</span>
+                </div>
+                <span id="zap-show"></span>
+              </div>
+            </div>
+
+            <!-- Watch Mode Whisper Console (4 Car-Grade Controls in Dark Floor Below 16:9) -->
+            <div id="watch-osd" class="visible">
+              <div id="osd-top">
+                <div id="osd-show-info">
+                  <div class="osd-title-line">
+                    <span id="osd-title">Tuning broadcast…</span>
+                    <span id="osd-year"></span>
+                  </div>
+                  <div id="osd-meta-row">
+                    <span class="osd-live-cue">
+                      <span class="tally-dot" aria-hidden="true"></span>
+                      <span id="osd-meta">ON AIR</span>
+                    </span>
+                    <div class="nagra-scale osd-nagra">
+                      <div class="nagra-rail">
+                        <div id="osd-progress-fill" class="nagra-fill">
+                          <span class="nagra-needle"></span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div id="osd-hud" hidden></div>
+                </div>
+                <div id="osd-clock">--:--</div>
+              </div>
+
+              <div id="osd-bottom">
+                <div id="osd-console-tray">
+                  <div class="osd-group osd-driver-group">
+                    <button id="osd-guide" class="hw-ivory osd-guide-btn" aria-label="Open TV Guide">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true">
+                        <path d="M3 6h18M3 12h18M3 18h11"/>
+                      </svg>
+                      <span>GUIDE</span>
+                    </button>
+
+                    <div class="osd-dial-unit" role="group" aria-label="Channel dial">
+                      <button id="osd-ch-down" class="hw-key osd-dial-step" aria-label="Previous channel">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true">
+                          <path d="M15 6l-6 6 6 6"/>
+                        </svg>
+                      </button>
+                      <button id="osd-channel-pill" class="osd-dial-plate" aria-label="Open channel schedule folio">
+                        <span id="osd-dial">--</span>
+                        <span id="osd-ch-name">ARCHIVETV</span>
+                        <svg id="osd-fav-star" class="star-svg" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                          <path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/>
+                        </svg>
+                      </button>
+                      <button id="osd-ch-up" class="hw-key osd-dial-step" aria-label="Next channel">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true">
+                          <path d="M9 6l6 6-6 6"/>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="osd-group osd-util-group">
+                    <button id="osd-mute" class="hw-key osd-audio-btn" aria-label="Toggle audio">
+                      <span id="osd-eq" class="eq-bars" aria-hidden="true">
+                        <span class="eq-b1"></span>
+                        <span class="eq-b2"></span>
+                        <span class="eq-b3"></span>
+                      </span>
+                      <span id="osd-mute-label">AUDIO ON</span>
+                    </button>
+
+                    <button id="osd-play" class="hw-key osd-sq-btn" aria-label="Pause or resume playback" title="Pause / Resume">
+                      <svg id="osd-ico-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <rect x="6" y="4" width="4" height="16" rx="1"/>
+                        <rect x="14" y="4" width="4" height="16" rx="1"/>
+                      </svg>
+                      <svg id="osd-ico-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+                        <path d="M6 4l14 8-14 8z"/>
+                      </svg>
+                    </button>
+
+                    <button id="osd-cal" class="hw-key osd-sq-btn" aria-label="Monitor calibration and display settings" title="Monitor Calibration">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+                        <path d="M4 7h16M4 17h16"/>
+                        <circle cx="9" cy="7" r="2.2" fill="var(--chassis)"/>
+                        <circle cx="15" cy="17" r="2.2" fill="var(--chassis)"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Guide Mode Archival Index Card Metadata Slate (Center of 116px Strip) -->
+        <aside id="now-slate" aria-label="Now playing">
+          <div class="slate-top-row">
+            <span id="dk-dial">CH.--</span>
+            <h1 id="dk-ch">LOADING LINEUP…</h1>
+            <button id="dk-fav" class="hw-key slate-fav-btn" aria-label="Pin channel to favorites" title="Pin channel">
+              <svg id="dk-fav-svg" class="star-svg" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/>
+              </svg>
+            </button>
+            <div class="slate-right-meta">
+              <span id="dk-rem" hidden></span>
+              <span id="live-clock" aria-label="Current time">--:--</span>
+            </div>
+          </div>
+
+          <div class="slate-title-row">
+            <span id="dk-title">—</span>
+            <span id="dk-year"></span>
+          </div>
+
+          <div class="slate-bottom-row">
+            <div class="nagra-scale slate-nagra">
+              <div class="nagra-rail">
+                <div id="dk-prog-fill" class="nagra-fill">
+                  <span class="nagra-needle"></span>
+                </div>
+              </div>
+            </div>
+            <button id="dk-next-btn" class="slate-next-btn" aria-label="Open channel schedule folio" hidden>
+              <span class="next-tag">NEXT</span>
+              <span id="dk-next-time"></span>
+              <span id="dk-next-title"></span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                <path d="M9 6l6 6-6 6"/>
+              </svg>
+            </button>
+          </div>
+
+          <div id="now-telemetry" hidden></div>
+        </aside>
+
+        <!-- Guide Mode Right Physical Action Column (Just 3 Sculpted Controls: WATCH + AUDIO EQ + CALIBRATE) -->
+        <div id="strip-actions">
+          <button id="dk-watch" class="hw-ivory strip-watch-btn" aria-label="Watch full screen">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M5 3.5l15 8.5-15 8.5z"/>
+            </svg>
+            <span>WATCH</span>
+          </button>
+          <div class="strip-sub-pair">
+            <button id="dk-sound" class="hw-key strip-sub-btn" aria-label="Toggle audio" title="Audio">
+              <span id="dk-eq" class="eq-bars" aria-hidden="true">
+                <span class="eq-b1"></span>
+                <span class="eq-b2"></span>
+                <span class="eq-b3"></span>
+              </span>
+            </button>
+            <button id="dk-cal" class="hw-key strip-sub-btn" aria-label="Monitor calibration and display settings" title="Monitor Calibration">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true">
+                <path d="M4 7h16M4 17h16"/>
+                <circle cx="9" cy="7" r="2.2" fill="var(--chassis-elev)"/>
+                <circle cx="15" cy="17" r="2.2" fill="var(--chassis-elev)"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Driver-First 46px Hardware Control Rail -->
+      <div id="control-rail">
+        <div id="view-rocker" role="tablist" aria-label="Browse layout">
+          <button id="tab-grid" class="rocker-tab active" role="tab" aria-selected="true" data-tab="grid">GUIDE</button>
+          <button id="tab-now" class="rocker-tab" role="tab" aria-selected="false" data-tab="now">ON NOW</button>
+        </div>
+
+        <nav id="category-tabs" aria-label="Channel categories">
+          <button class="cat-btn active" data-cat="all">ALL</button>
+          <button class="cat-btn" data-cat="favs">PINNED</button>
+          <button class="cat-btn" data-cat="rewind">REWIND</button>
+          <button class="cat-btn" data-cat="tv-series">SERIES</button>
+          <button class="cat-btn" data-cat="film">MOVIES</button>
+          <button class="cat-btn" data-cat="archive">ARCHIVE</button>
+        </nav>
+
+        <!-- Time Controls: 30-Min Stepper (Guide) / Discrete Time Jump Keys (On Now) -->
+        <div id="rail-stepper" role="group" aria-label="Timeline shift">
+          <button id="tl-prev" class="step-btn" aria-label="Earlier 30 minutes" title="Earlier 30 minutes">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6"/>
+            </svg>
+          </button>
+          <button id="tl-now" class="step-btn step-now-btn" aria-label="Jump to now">NOW</button>
+          <button id="tl-next" class="step-btn" aria-label="Later 30 minutes" title="Later 30 minutes">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+              <path d="M9 6l6 6-6 6"/>
+            </svg>
+          </button>
+        </div>
+
+        <div id="rail-jumps" role="group" aria-label="Time preview jump" hidden>
+          <button class="jump-key active" data-jump-min="0">NOW</button>
+          <button class="jump-key" data-jump-min="30">+30M</button>
+          <button class="jump-key" data-jump-min="60">+60M</button>
+        </div>
+      </div>
+
+      <!-- Full-Width Browse Stage (100% Width: Studio Guide with Live Playhead | Zero-Truncation On Now Cards) -->
+      <main id="browse-stage">
+        <!-- Pane A: Classic Full-Width Studio Guide with Continuous Vermilion Playhead Needle -->
+        <div id="pane-grid">
+          <div id="guide-ruler">
+            <div class="ruler-brand-cell">
+              <span class="ruler-wordmark">ARCHIVE<span class="wordmark-tally">TV</span></span>
+              <span id="guide-ch-count"></span>
+            </div>
+            <div id="guide-time-ruler" aria-label="Schedule timeline"></div>
+            <div id="playhead-cap" aria-hidden="true" hidden></div>
+          </div>
+
+          <div id="guide-body-wrap">
+            <div id="guide-status" hidden>Loading broadcast lineup…</div>
+            <ol id="guide-list" aria-label="Channel guide"></ol>
+            <div id="playhead-line" aria-hidden="true" hidden></div>
+          </div>
+        </div>
+
+        <!-- Pane B: Zero-Truncation Archival Index Cards (On Now / +30M / +60M) -->
+        <div id="pane-now" hidden>
+          <div id="now-cards-status" hidden></div>
+          <div id="now-cards-grid" role="list" aria-label="On now channels"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Shared Monitor Calibration Popover (Single Source of Truth for CRT, Aspect, Telemetry, Fullscreen) -->
+  <div id="cal-backdrop" hidden></div>
+  <div id="cal-popover" role="dialog" aria-modal="true" aria-labelledby="cal-title" aria-hidden="true">
+    <div class="cal-head">
+      <h2 id="cal-title">MONITOR CALIBRATION</h2>
+      <button id="cal-close" class="hw-key cal-x-btn" aria-label="Close calibration">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="cal-section">
+      <span class="cal-label">ASPECT FRAMING</span>
+      <div id="set-aspect-group" class="cal-segmented" role="group" aria-label="Video framing">
+        <button type="button" class="seg-btn" data-aspect="fit">FIT</button>
+        <button type="button" class="seg-btn" data-aspect="4:3">4:3</button>
+        <button type="button" class="seg-btn" data-aspect="fill">FILL</button>
+      </div>
+    </div>
+
+    <div class="cal-toggle-row">
+      <span class="cal-toggle-label">CRT Aperture Grille</span>
+      <button type="button" id="set-crt" class="hw-switch" role="switch" aria-checked="true">
+        <span class="hw-switch-thumb"></span>
+      </button>
+    </div>
+
+    <div class="cal-toggle-row">
+      <span class="cal-toggle-label">Broadcast Telemetry</span>
+      <button type="button" id="set-hud" class="hw-switch" role="switch" aria-checked="false">
+        <span class="hw-switch-thumb"></span>
+      </button>
+    </div>
+
+    <button type="button" id="cal-fullscreen" class="hw-key cal-fs-btn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+      </svg>
+      <span id="cal-fs-label">BROWSER FULLSCREEN</span>
+    </button>
+
+    <p class="cal-credits">
+      <strong>ArchiveTV</strong> — 24/7 archival broadcast console streaming Internet Archive video via WebAssembly H.264 → WebGL2.
+    </p>
+  </div>
+
+  <!-- Shared Archival Schedule Folio (Slide-Over Drawer — Works Over Both Watch & Guide) -->
+  <div id="folio-backdrop" hidden></div>
+  <aside id="folio-drawer" aria-label="Channel schedule folio" aria-hidden="true">
+    <div class="folio-head">
+      <span id="fl-dial">CH.--</span>
+      <div class="folio-ch-meta">
+        <h2 id="fl-name">CHANNEL</h2>
+        <span id="fl-cat"></span>
+      </div>
+      <button id="fl-fav" class="hw-key folio-icon-btn" aria-label="Pin channel to favorites">
+        <svg id="fl-fav-svg" class="star-svg" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z"/>
+        </svg>
+      </button>
+      <button id="fl-close" class="hw-key folio-icon-btn" aria-label="Close schedule folio">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"/>
+        </svg>
+      </button>
+    </div>
+
+    <p id="fl-desc"></p>
+
+    <div class="folio-section-head">
+      <span>PROGRAM LOG · SCHEDULE</span>
+      <span id="fl-sub">UPCOMING</span>
+    </div>
+
+    <ol id="fl-list" aria-label="Upcoming programs"></ol>
+
+    <div class="folio-foot">
+      <button id="fl-prev" class="hw-key folio-foot-btn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+          <path d="M15 6l-6 6 6 6"/>
+        </svg>
+        <span>PREV</span>
+      </button>
+      <button id="fl-next" class="hw-key folio-foot-btn">
+        <span>NEXT</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+          <path d="M9 6l6 6-6 6"/>
+        </svg>
+      </button>
+      <button id="fl-watch" class="hw-ivory folio-watch-btn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M5 3.5l15 8.5-15 8.5z"/>
+        </svg>
+        <span>WATCH</span>
+      </button>
+    </div>
+  </aside>
+
+</body>
+</html>
