@@ -277,10 +277,10 @@ function showOsdTemporarily(): void {
   els.watchOsd.classList.add("visible");
   els.zapOsd.hidden = true;
   clearTimeout(osdTimer);
-  // Keep HUD visible until user unlocks autoplay audio, resumes playback, or closes the drawer
-  if (player.paused || player.needsAudioUnlock || drawerOpen) return;
+  // Keep HUD visible while tuning, paused, awaiting autoplay audio unlock, or browsing Up Next drawer
+  if (!els.tuneOverlay.hidden || player.paused || player.needsAudioUnlock || drawerOpen) return;
   osdTimer = window.setTimeout(() => {
-    if (viewMode === "watch" && !player.paused && !player.needsAudioUnlock && !drawerOpen) {
+    if (viewMode === "watch" && els.tuneOverlay.hidden && !player.paused && !player.needsAudioUnlock && !drawerOpen) {
       els.watchOsd.classList.remove("visible");
     }
   }, 5000);
@@ -919,7 +919,11 @@ async function playCurrentAiring(ch: SpelunkrChannel, schedule: ChannelSchedule,
         els.nowTelemetry.textContent = t.message;
         els.osdHud.textContent = t.message;
         if (t.phase === "playing") {
+          const wasTuning = !els.tuneOverlay.hidden;
           els.tuneOverlay.hidden = true;
+          if (wasTuning && viewMode === "watch" && els.watchOsd.classList.contains("visible")) {
+            showOsdTemporarily();
+          }
         } else if (t.phase === "loading" || t.phase === "seeking") {
           els.tuneOverlay.hidden = false;
           els.tuneMsg.textContent = t.message;
@@ -956,6 +960,9 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
   bumpAudio.stop();
   els.bumpOverlay.hidden = true;
   els.tuneOverlay.hidden = false;
+  if (viewMode === "watch" && els.watchOsd.classList.contains("visible")) {
+    clearTimeout(osdTimer);
+  }
   els.tuneChannel.textContent = `CH ${dialText(ch)} · ${ch.name}`;
   els.tuneMsg.textContent = "Loading broadcast schedule…";
 
@@ -1080,6 +1087,9 @@ els.categoryTabs.addEventListener("click", (e) => {
   renderGuideList(true);
 });
 
+let lastMouseOsdAt = 0;
+let osdShownByMouseAt = 0;
+
 els.tvShell.addEventListener("click", (e) => {
   if ((e.target as HTMLElement).closest("button")) return;
   if (viewMode !== "watch") {
@@ -1090,8 +1100,9 @@ els.tvShell.addEventListener("click", (e) => {
       closeDrawer();
       return;
     }
-    // If this very tap unlocked autoplay audio, keep OSD visible briefly so controls stay clear
-    if (performance.now() - unlockedByGestureAt < 450) {
+    const now = performance.now();
+    // If this tap just unlocked audio or mouse movement just woke the OSD milliseconds ago, keep it visible
+    if (now - unlockedByGestureAt < 450 || now - osdShownByMouseAt < 450) {
       showOsdTemporarily();
       return;
     }
@@ -1105,12 +1116,14 @@ els.tvShell.addEventListener("click", (e) => {
 });
 
 // Reveal Watch Mode OSD gently on desktop mouse movement so controls are always discoverable
-let lastMouseOsdAt = 0;
 els.tvShell.addEventListener("pointermove", (e) => {
   if (viewMode !== "watch" || drawerOpen || e.pointerType !== "mouse") return;
   const now = performance.now();
   if (now - lastMouseOsdAt < 400) return;
   lastMouseOsdAt = now;
+  if (!els.watchOsd.classList.contains("visible")) {
+    osdShownByMouseAt = now;
+  }
   showOsdTemporarily();
 });
 
