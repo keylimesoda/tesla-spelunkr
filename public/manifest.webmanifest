@@ -1,10 +1,10 @@
 {
-  "name": "ArchiveTV · Retro Guide",
+  "name": "ArchiveTV",
   "short_name": "ArchiveTV",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#051a30",
-  "theme_color": "#0a3f6b",
+  "background_color": "#131210",
+  "theme_color": "#131210",
   "icons": [
     {
       "src": "icon.svg",

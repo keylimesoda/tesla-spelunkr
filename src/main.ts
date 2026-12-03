@@ -15,12 +15,11 @@ import {
 const $ = <T extends Element>(sel: string): T => document.querySelector(sel) as T;
 
 const els = {
-  liveClock: $<HTMLElement>("#live-clock"),
-  btnHeaderWatch: $<HTMLButtonElement>("#btn-header-watch"),
-  settingsBtn: $<HTMLButtonElement>("#settings-btn"),
-  categoryTabs: $<HTMLElement>("#category-tabs"),
+  // Monitor & Overlays
   tvShell: $<HTMLElement>("#tv-shell"),
   canvas: $<HTMLCanvasElement>("#stage-canvas"),
+  tuneFlash: $<HTMLElement>("#tune-flash"),
+  bvmFullBadge: $<HTMLButtonElement>("#bvm-full-badge"),
   bumpOverlay: $<HTMLElement>("#bump-overlay"),
   bumpBadge: $<HTMLElement>("#bump-badge"),
   bumpText: $<HTMLElement>("#bump-text"),
@@ -32,73 +31,96 @@ const els = {
   zapNum: $<HTMLElement>("#zap-num"),
   zapName: $<HTMLElement>("#zap-name"),
   zapShow: $<HTMLElement>("#zap-show"),
+
+  // Watch Mode Whisper Console
   watchOsd: $<HTMLElement>("#watch-osd"),
-  osdChannelPill: $<HTMLButtonElement>("#osd-channel-pill"),
-  osdDial: $<HTMLElement>("#osd-dial"),
-  osdChName: $<HTMLElement>("#osd-ch-name"),
   osdTitle: $<HTMLElement>("#osd-title"),
+  osdYear: $<HTMLElement>("#osd-year"),
   osdMeta: $<HTMLElement>("#osd-meta"),
   osdProgressFill: $<HTMLElement>("#osd-progress-fill"),
   osdHud: $<HTMLElement>("#osd-hud"),
   osdClock: $<HTMLElement>("#osd-clock"),
   osdGuide: $<HTMLButtonElement>("#osd-guide"),
   osdChDown: $<HTMLButtonElement>("#osd-ch-down"),
+  osdChannelPill: $<HTMLButtonElement>("#osd-channel-pill"),
+  osdDial: $<HTMLElement>("#osd-dial"),
+  osdChName: $<HTMLElement>("#osd-ch-name"),
+  osdFavStar: $<SVGSVGElement>("#osd-fav-star"),
   osdChUp: $<HTMLButtonElement>("#osd-ch-up"),
   osdMute: $<HTMLButtonElement>("#osd-mute"),
+  osdEq: $<HTMLElement>("#osd-eq"),
+  osdMuteLabel: $<HTMLElement>("#osd-mute-label"),
   osdPlay: $<HTMLButtonElement>("#osd-play"),
-  osdUpnext: $<HTMLButtonElement>("#osd-upnext"),
-  osdCrt: $<HTMLButtonElement>("#osd-crt"),
-  osdAspect: $<HTMLButtonElement>("#osd-aspect"),
-  osdSettings: $<HTMLButtonElement>("#osd-settings"),
-  osdFullscreen: $<HTMLButtonElement>("#osd-fullscreen"),
-  previewExpandHint: $<HTMLButtonElement>("#preview-expand-hint"),
-  nowDial: $<HTMLElement>("#now-dial"),
-  nowChName: $<HTMLElement>("#now-ch-name"),
-  nowChDesc: $<HTMLElement>("#now-ch-desc"),
-  nowFav: $<HTMLButtonElement>("#now-fav"),
-  nowKindLabel: $<HTMLElement>("#now-kind-label"),
-  nowRemaining: $<HTMLElement>("#now-remaining"),
-  nowTitle: $<HTMLElement>("#now-title"),
-  nowYear: $<HTMLElement>("#now-year"),
-  nowElapsed: $<HTMLElement>("#now-elapsed"),
-  nowDuration: $<HTMLElement>("#now-duration"),
-  nowProgressFill: $<HTMLElement>("#now-progress-fill"),
-  nowNextLine: $<HTMLElement>("#now-next-line"),
-  nowNextTime: $<HTMLElement>("#now-next-time"),
-  nowNextTitle: $<HTMLElement>("#now-next-title"),
+  osdIcoPause: $<SVGSVGElement>("#osd-ico-pause"),
+  osdIcoPlay: $<SVGSVGElement>("#osd-ico-play"),
+  osdCal: $<HTMLButtonElement>("#osd-cal"),
+
+  // Guide Mode Console Strip
+  dkDial: $<HTMLElement>("#dk-dial"),
+  dkCh: $<HTMLElement>("#dk-ch"),
+  dkFav: $<HTMLButtonElement>("#dk-fav"),
+  dkFavSvg: $<SVGSVGElement>("#dk-fav-svg"),
+  dkRem: $<HTMLElement>("#dk-rem"),
+  liveClock: $<HTMLElement>("#live-clock"),
+  dkTitle: $<HTMLElement>("#dk-title"),
+  dkYear: $<HTMLElement>("#dk-year"),
+  dkProgFill: $<HTMLElement>("#dk-prog-fill"),
+  dkNextBtn: $<HTMLButtonElement>("#dk-next-btn"),
+  dkNextTime: $<HTMLElement>("#dk-next-time"),
+  dkNextTitle: $<HTMLElement>("#dk-next-title"),
   nowTelemetry: $<HTMLElement>("#now-telemetry"),
-  btnWatchFull: $<HTMLButtonElement>("#btn-watch-full"),
-  btnUpnext: $<HTMLButtonElement>("#btn-upnext"),
-  btnChDown: $<HTMLButtonElement>("#btn-ch-down"),
-  btnChUp: $<HTMLButtonElement>("#btn-ch-up"),
-  btnMute: $<HTMLButtonElement>("#btn-mute"),
-  btnCrt: $<HTMLButtonElement>("#btn-crt"),
-  guideChCount: $<HTMLElement>("#guide-ch-count"),
-  guideTimeRuler: $<HTMLElement>("#guide-time-ruler"),
+  dkWatch: $<HTMLButtonElement>("#dk-watch"),
+  dkSound: $<HTMLButtonElement>("#dk-sound"),
+  dkEq: $<HTMLElement>("#dk-eq"),
+  dkCal: $<HTMLButtonElement>("#dk-cal"),
+
+  // Control Rail
+  tabGrid: $<HTMLButtonElement>("#tab-grid"),
+  tabNow: $<HTMLButtonElement>("#tab-now"),
+  categoryTabs: $<HTMLElement>("#category-tabs"),
+  railStepper: $<HTMLElement>("#rail-stepper"),
   tlPrev: $<HTMLButtonElement>("#tl-prev"),
   tlNow: $<HTMLButtonElement>("#tl-now"),
   tlNext: $<HTMLButtonElement>("#tl-next"),
+  railJumps: $<HTMLElement>("#rail-jumps"),
+
+  // Browse Panes
+  paneGrid: $<HTMLElement>("#pane-grid"),
+  guideChCount: $<HTMLElement>("#guide-ch-count"),
+  guideTimeRuler: $<HTMLElement>("#guide-time-ruler"),
+  playheadCap: $<HTMLElement>("#playhead-cap"),
+  playheadLine: $<HTMLElement>("#playhead-line"),
   guideStatus: $<HTMLElement>("#guide-status"),
   guideList: $<HTMLOListElement>("#guide-list"),
-  drawerBackdrop: $<HTMLElement>("#drawer-backdrop"),
-  upnextDrawer: $<HTMLElement>("#upnext-drawer"),
-  drawerDial: $<HTMLElement>("#drawer-dial"),
-  drawerChName: $<HTMLElement>("#drawer-ch-name"),
-  drawerChCat: $<HTMLElement>("#drawer-ch-cat"),
-  drawerFav: $<HTMLButtonElement>("#drawer-fav"),
-  drawerClose: $<HTMLButtonElement>("#drawer-close"),
-  drawerDesc: $<HTMLElement>("#drawer-desc"),
-  drawerSub: $<HTMLElement>("#drawer-sub"),
-  drawerScheduleList: $<HTMLOListElement>("#drawer-schedule-list"),
-  drawerChPrev: $<HTMLButtonElement>("#drawer-ch-prev"),
-  drawerChNext: $<HTMLButtonElement>("#drawer-ch-next"),
-  drawerWatchBtn: $<HTMLButtonElement>("#drawer-watch-btn"),
-  settingsSheet: $<HTMLElement>("#settings-sheet"),
+  paneNow: $<HTMLElement>("#pane-now"),
+  nowCardsStatus: $<HTMLElement>("#now-cards-status"),
+  nowCardsGrid: $<HTMLElement>("#now-cards-grid"),
+
+  // Monitor Calibration Popover
+  calBackdrop: $<HTMLElement>("#cal-backdrop"),
+  calPopover: $<HTMLElement>("#cal-popover"),
+  calClose: $<HTMLButtonElement>("#cal-close"),
   setAspectGroup: $<HTMLElement>("#set-aspect-group"),
-  setCrt: $<HTMLInputElement>("#set-crt"),
-  setHud: $<HTMLInputElement>("#set-hud"),
-  btnSettingsClose: $<HTMLButtonElement>("#btn-settings-close"),
-  btnSettingsX: $<HTMLButtonElement>("#btn-settings-x"),
+  setCrt: $<HTMLButtonElement>("#set-crt"),
+  setHud: $<HTMLButtonElement>("#set-hud"),
+  calFullscreen: $<HTMLButtonElement>("#cal-fullscreen"),
+  calFsLabel: $<HTMLElement>("#cal-fs-label"),
+
+  // Archival Schedule Folio Drawer
+  folioBackdrop: $<HTMLElement>("#folio-backdrop"),
+  folioDrawer: $<HTMLElement>("#folio-drawer"),
+  flDial: $<HTMLElement>("#fl-dial"),
+  flName: $<HTMLElement>("#fl-name"),
+  flCat: $<HTMLElement>("#fl-cat"),
+  flFav: $<HTMLButtonElement>("#fl-fav"),
+  flFavSvg: $<SVGSVGElement>("#fl-fav-svg"),
+  flClose: $<HTMLButtonElement>("#fl-close"),
+  flDesc: $<HTMLElement>("#fl-desc"),
+  flSub: $<HTMLElement>("#fl-sub"),
+  flList: $<HTMLOListElement>("#fl-list"),
+  flPrev: $<HTMLButtonElement>("#fl-prev"),
+  flNext: $<HTMLButtonElement>("#fl-next"),
+  flWatch: $<HTMLButtonElement>("#fl-watch"),
 };
 
 // --- Persisted preferences ---
@@ -152,9 +174,12 @@ let currentSchedule: ChannelSchedule | null = null;
 let activeAiringId: string | null = null;
 let tuneGeneration = 0;
 
-// Video-First Launch: start directly in Cinema Watch Mode on the last-watched channel
+// Primary Modes & Overlays
 let viewMode: "watch" | "guide" = "watch";
-let drawerOpen = false;
+let browseTab: "grid" | "now" = "grid";
+let nowJumpMin = 0; // 0 | 30 | 60
+let folioOpen = false;
+let calOpen = false;
 let osdTimer = 0;
 let zapTimer = 0;
 
@@ -165,8 +190,6 @@ if (!["fit", "4:3", "fill"].includes(aspectMode)) aspectMode = "fit";
 
 player.setCrtEnabled(crtEnabled);
 player.setAspectMode(aspectMode);
-// Tesla ergonomics: align fullscreen Watch video to top so it sits higher in sightline
-// and leaves clean dark floor at bottom for the floating glass dock.
 player.setVerticalAlign("top");
 
 // --- Formatting Helpers ---
@@ -178,7 +201,16 @@ function formatClockWithSeconds(ms = Date.now()): string {
   return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
 }
 
-function formatRemaining(sec: number): string {
+function formatCountdown(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const remS = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(remS).padStart(2, "0")}`;
+  return `${String(m).padStart(2, "0")}:${String(remS).padStart(2, "0")}`;
+}
+
+function formatRemainingText(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -188,28 +220,26 @@ function formatRemaining(sec: number): string {
   return `${remS}s left`;
 }
 
-function formatRuntimeClock(sec: number): string {
-  const s = Math.max(0, Math.round(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const remS = s % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(remS).padStart(2, "0")}`;
-  return `${m}:${String(remS).padStart(2, "0")}`;
+function formatDurationBadge(sec: number): string {
+  const m = Math.max(1, Math.round(sec / 60));
+  if (m >= 60) {
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return rem ? `${h}H ${rem}M` : `${h}H`;
+  }
+  return `${m}M`;
 }
 
 function dialText(ch: SpelunkrChannel): string {
   return ch.dial !== undefined ? String(ch.dial).padStart(2, "0") : "--";
 }
 
-function channelMonogram(ch: SpelunkrChannel): string {
-  const words = ch.name
-    .replace(/[^A-Za-z0-9\s]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return "TV";
+function shortCategory(family: string | undefined): string {
+  if (family === "tv-series") return "SERIES";
+  if (family === "film") return "MOVIES";
+  if (family === "rewind") return "REWIND";
+  if (family === "archive") return "ARCHIVE";
+  return channelCategory(family).toUpperCase();
 }
 
 function saveFavorites(): void {
@@ -222,9 +252,17 @@ function visibleChannels(): SpelunkrChannel[] {
   return channels.filter((c) => c.family === activeCategory);
 }
 
-// --- View Mode (Cinema Watch <-> Adaptive Satellite Guide) & Up Next Drawer ---
+// --- CRT Tune-Sync Phosphor Pulse ---
+function triggerTuneFlash(): void {
+  els.tuneFlash.classList.remove("is-pulsing");
+  void els.tuneFlash.offsetWidth;
+  els.tuneFlash.classList.add("is-pulsing");
+}
+
+// --- View Modes, Browse Tabs, Calibration Popover & Schedule Folio ---
 function setViewMode(mode: "watch" | "guide"): void {
   viewMode = mode;
+  closeCalibration();
   document.body.classList.toggle("mode-watch", mode === "watch");
   document.body.classList.toggle("mode-guide", mode === "guide");
   player.setVerticalAlign(mode === "watch" ? "top" : "center");
@@ -238,56 +276,103 @@ function setViewMode(mode: "watch" | "guide"): void {
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => {});
     }
-    renderGuideList(true);
+    renderActiveBrowsePane(true);
+  }
+  syncControlButtons();
+}
+
+function setBrowseTab(tab: "grid" | "now"): void {
+  browseTab = tab;
+  const isGrid = tab === "grid";
+  els.tabGrid.classList.toggle("active", isGrid);
+  els.tabGrid.setAttribute("aria-selected", String(isGrid));
+  els.tabNow.classList.toggle("active", !isGrid);
+  els.tabNow.setAttribute("aria-selected", String(!isGrid));
+  els.railStepper.hidden = !isGrid;
+  els.railJumps.hidden = isGrid;
+  els.paneGrid.hidden = !isGrid;
+  els.paneNow.hidden = isGrid;
+  renderActiveBrowsePane(true);
+}
+
+function renderActiveBrowsePane(scrollActive = false): void {
+  if (browseTab === "grid") {
+    renderGuideList(scrollActive);
     refreshChannelMarquees();
+  } else {
+    renderNowCards(true);
   }
+}
+
+function openFolio(): void {
+  closeCalibration();
+  folioOpen = true;
+  els.folioBackdrop.hidden = false;
+  els.folioDrawer.classList.add("open");
+  els.folioDrawer.setAttribute("aria-hidden", "false");
+  if (viewMode === "watch") clearTimeout(osdTimer);
+  renderFolioSchedule(true);
   syncControlButtons();
 }
 
-function openDrawer(): void {
-  drawerOpen = true;
-  els.drawerBackdrop.hidden = false;
-  els.upnextDrawer.classList.add("open");
-  els.upnextDrawer.setAttribute("aria-hidden", "false");
-  if (viewMode === "watch") {
-    clearTimeout(osdTimer);
-  }
-  renderDrawerSchedule(true);
-  syncControlButtons();
-}
-
-function closeDrawer(): void {
-  if (!drawerOpen) return;
-  drawerOpen = false;
-  els.drawerBackdrop.hidden = true;
-  els.upnextDrawer.classList.remove("open");
-  els.upnextDrawer.setAttribute("aria-hidden", "true");
+function closeFolio(): void {
+  if (!folioOpen) return;
+  folioOpen = false;
+  els.folioBackdrop.hidden = true;
+  els.folioDrawer.classList.remove("open");
+  els.folioDrawer.setAttribute("aria-hidden", "true");
   if (viewMode === "watch" && els.watchOsd.classList.contains("visible")) {
     showOsdTemporarily();
   }
   syncControlButtons();
 }
 
-function toggleDrawer(): void {
-  if (drawerOpen) closeDrawer();
-  else openDrawer();
+function toggleFolio(): void {
+  if (folioOpen) closeFolio();
+  else openFolio();
+}
+
+function openCalibration(): void {
+  closeFolio();
+  calOpen = true;
+  syncControlButtons();
+  els.calBackdrop.hidden = false;
+  els.calPopover.classList.add("open");
+  els.calPopover.setAttribute("aria-hidden", "false");
+  if (viewMode === "watch") clearTimeout(osdTimer);
+}
+
+function closeCalibration(): void {
+  if (!calOpen) return;
+  calOpen = false;
+  els.calBackdrop.hidden = true;
+  els.calPopover.classList.remove("open");
+  els.calPopover.setAttribute("aria-hidden", "true");
+  if (viewMode === "watch" && els.watchOsd.classList.contains("visible")) {
+    showOsdTemporarily();
+  }
+}
+
+function toggleCalibration(): void {
+  if (calOpen) closeCalibration();
+  else openCalibration();
 }
 
 function showOsdTemporarily(): void {
   els.watchOsd.classList.add("visible");
   els.zapOsd.hidden = true;
   clearTimeout(osdTimer);
-  // Keep HUD visible while tuning, paused, awaiting autoplay audio unlock, or browsing Up Next drawer
-  if (!els.tuneOverlay.hidden || player.paused || player.needsAudioUnlock || drawerOpen) return;
+  // Keep Whisper Console visible while tuning, paused, awaiting autoplay audio unlock, or inspecting overlays
+  if (!els.tuneOverlay.hidden || player.paused || player.needsAudioUnlock || folioOpen || calOpen) return;
   osdTimer = window.setTimeout(() => {
-    if (viewMode === "watch" && els.tuneOverlay.hidden && !player.paused && !player.needsAudioUnlock && !drawerOpen) {
+    if (viewMode === "watch" && els.tuneOverlay.hidden && !player.paused && !player.needsAudioUnlock && !folioOpen && !calOpen) {
       els.watchOsd.classList.remove("visible");
     }
   }, 5000);
 }
 
 function flashZapBanner(ch: SpelunkrChannel): void {
-  if (viewMode !== "watch" || els.watchOsd.classList.contains("visible") || drawerOpen) return;
+  if (viewMode !== "watch" || els.watchOsd.classList.contains("visible") || folioOpen || calOpen) return;
   els.zapNum.textContent = dialText(ch);
   els.zapName.textContent = ch.name;
   const sched = schedules.get(ch.id);
@@ -296,7 +381,7 @@ function flashZapBanner(ch: SpelunkrChannel): void {
   clearTimeout(zapTimer);
   zapTimer = window.setTimeout(() => {
     els.zapOsd.hidden = true;
-  }, 2800);
+  }, 2600);
 }
 
 player.onAudioStateChange(() => {
@@ -309,184 +394,177 @@ player.onAudioStateChange(() => {
 function syncControlButtons(): void {
   const needsUnlock = player.needsAudioUnlock;
   const muted = player.muted;
+  const audioLive = !needsUnlock && !muted && !player.paused;
+
+  // Audio keycaps (Watch Whisper Bar + Console Strip) + Animated EQ bars
+  els.osdMute.classList.toggle("hw-vermilion", needsUnlock);
+  els.osdMute.classList.toggle("is-audio-on", !needsUnlock && !muted);
+  els.osdMute.classList.toggle("is-muted", !needsUnlock && muted);
+
+  els.dkSound.classList.toggle("hw-vermilion", needsUnlock);
+  els.dkSound.classList.toggle("is-audio-on", !needsUnlock && !muted);
+  els.dkSound.classList.toggle("is-muted", !needsUnlock && muted);
+
+  els.osdEq.classList.toggle("eq-live", audioLive);
+  els.osdEq.classList.toggle("is-muted", !needsUnlock && muted);
+  els.dkEq.classList.toggle("eq-live", audioLive);
+  els.dkEq.classList.toggle("is-muted", !needsUnlock && muted);
 
   if (needsUnlock) {
-    els.btnMute.textContent = "🔇 SOUND";
-    els.btnMute.title = "Browser paused audio — tap to enable sound";
-    els.osdMute.textContent = "🔇 SOUND";
-    els.osdMute.title = "Tap to enable sound";
+    els.osdMuteLabel.textContent = "ENABLE AUDIO";
+    els.osdMute.title = "Browser paused audio — tap to enable sound";
+    els.dkSound.title = "Tap to enable audio";
   } else if (muted) {
-    els.btnMute.textContent = "🔇 MUTED";
-    els.btnMute.title = "Unmute sound";
-    els.osdMute.textContent = "🔇 MUTED";
-    els.osdMute.title = "Unmute sound";
+    els.osdMuteLabel.textContent = "MUTED";
+    els.osdMute.title = "Unmute audio";
+    els.dkSound.title = "Unmute audio";
   } else {
-    els.btnMute.textContent = "🔊 SOUND";
-    els.btnMute.title = "Mute sound";
-    els.osdMute.textContent = "🔊 SOUND";
-    els.osdMute.title = "Mute sound";
+    els.osdMuteLabel.textContent = "AUDIO ON";
+    els.osdMute.title = "Mute audio";
+    els.dkSound.title = "Mute audio";
   }
 
-  els.btnMute.classList.toggle("needs-unlock", needsUnlock);
-  els.btnMute.classList.toggle("active", !needsUnlock && !muted);
-  els.osdMute.classList.toggle("needs-unlock", needsUnlock);
-  els.osdMute.classList.toggle("active", !needsUnlock && !muted);
+  // Play / Pause SVG icons
+  els.osdIcoPause.toggleAttribute("hidden", player.paused);
+  els.osdIcoPlay.toggleAttribute("hidden", !player.paused);
 
-  els.osdPlay.textContent = player.paused ? "▶ PLAY" : "PAUSE";
-  els.osdUpnext.classList.toggle("active", drawerOpen);
-  els.btnUpnext.classList.toggle("active", drawerOpen);
+  // Calibration controls
+  els.setCrt.setAttribute("aria-checked", String(crtEnabled));
+  els.setHud.setAttribute("aria-checked", String(hudEnabled));
+  els.osdHud.hidden = !hudEnabled;
+  els.nowTelemetry.hidden = !hudEnabled;
 
-  els.btnCrt.classList.toggle("active", crtEnabled);
-  els.osdCrt.classList.toggle("active", crtEnabled);
-  els.setCrt.checked = crtEnabled;
-
-  els.osdAspect.textContent = aspectMode.toUpperCase();
   for (const btn of els.setAspectGroup.querySelectorAll<HTMLButtonElement>(".seg-btn")) {
     btn.classList.toggle("active", btn.dataset.aspect === aspectMode);
   }
-  els.osdHud.hidden = !hudEnabled;
-  els.nowTelemetry.hidden = !hudEnabled;
-  els.setHud.checked = hudEnabled;
 
-  els.osdFullscreen.hidden = !document.fullscreenEnabled;
+  els.calFullscreen.hidden = !document.fullscreenEnabled;
   if (document.fullscreenEnabled) {
     const isFs = !!document.fullscreenElement;
-    els.osdFullscreen.textContent = isFs ? "✕" : "⛶";
-    els.osdFullscreen.title = isFs ? "Exit browser fullscreen" : "Browser fullscreen";
-    els.osdFullscreen.setAttribute("aria-label", isFs ? "Exit browser fullscreen" : "Browser fullscreen");
-    els.osdFullscreen.classList.toggle("active", isFs);
+    els.calFsLabel.textContent = isFs ? "EXIT FULLSCREEN" : "BROWSER FULLSCREEN";
   }
 
   if (currentChannel) {
     const isFav = favorites.has(currentChannel.id);
-    els.nowFav.textContent = isFav ? "★" : "☆";
-    els.nowFav.classList.toggle("is-fav", isFav);
-    els.drawerFav.textContent = isFav ? "★" : "☆";
-    els.drawerFav.classList.toggle("is-fav", isFav);
+    els.dkFavSvg.classList.toggle("is-fav", isFav);
+    els.flFavSvg.classList.toggle("is-fav", isFav);
+    els.osdFavStar.toggleAttribute("hidden", !isFav);
+    els.osdFavStar.classList.toggle("is-fav", isFav);
   }
 }
 
-// --- Now Playing & Broadcast Metadata UI ---
+// --- Now Playing Console Strip & Watch Slate ---
 function updateNowPlayingUi(ch: SpelunkrChannel, schedule: ChannelSchedule | null): void {
   const dial = dialText(ch);
-  const accent = ch.color || "#14629c";
 
-  els.nowDial.textContent = dial;
-  els.nowDial.style.setProperty("--ch-color", accent);
-  els.nowChName.textContent = `${ch.emoji ? `${ch.emoji} ` : ""}${ch.name}`;
-  els.nowChDesc.textContent = ch.description || "";
-
-  els.osdChannelPill.style.setProperty("--ch-color", accent);
+  els.dkDial.textContent = `CH.${dial}`;
+  els.dkCh.textContent = ch.name;
   els.osdDial.textContent = dial;
   els.osdChName.textContent = ch.name;
 
-  els.drawerDial.textContent = dial;
-  els.drawerDial.style.setProperty("--ch-color", accent);
-  els.drawerChName.textContent = `${ch.emoji ? `${ch.emoji} ` : ""}${ch.name}`;
-  els.drawerChCat.textContent = channelCategory(ch.family);
-  els.drawerDesc.textContent = ch.description || "";
-  els.drawerDesc.hidden = !ch.description;
+  els.flDial.textContent = `CH.${dial}`;
+  els.flName.textContent = ch.name;
+  els.flCat.textContent = `${shortCategory(ch.family)} CHANNEL`;
+  els.flDesc.textContent = ch.description || "";
+  els.flDesc.hidden = !ch.description;
 
   syncControlButtons();
 
   if (!schedule) {
-    els.nowTitle.textContent = "Loading schedule…";
-    els.nowYear.textContent = "";
+    els.dkTitle.textContent = "Loading schedule…";
+    els.dkYear.textContent = "";
+    els.dkRem.hidden = true;
+    els.dkProgFill.style.width = "0%";
+    els.dkNextBtn.hidden = true;
+
     els.osdTitle.textContent = "Loading schedule…";
+    els.osdYear.textContent = "";
     els.osdMeta.textContent = "TUNING";
-    els.nowRemaining.textContent = "";
-    els.nowElapsed.textContent = "0:00";
-    els.nowDuration.textContent = "0:00";
-    els.nowProgressFill.style.width = "0%";
     els.osdProgressFill.style.width = "0%";
-    els.nowNextLine.hidden = true;
     return;
   }
 
   const now = Date.now();
   const airing = schedule.airing(now);
   const yearStr = airing.program?.year ? String(airing.program.year) : "";
-  const fullTitle = `${airing.title}${yearStr ? ` (${yearStr})` : ""}`;
+  const pctStr = `${(airing.progress * 100).toFixed(1)}%`;
 
   const kindLabel =
     airing.kind === "video"
-      ? "LIVE"
+      ? "ON AIR"
       : airing.kind === "advertisement"
         ? "COMMERCIAL"
         : airing.kind === "upNext"
           ? "UP NEXT"
           : "BREAK";
 
-  const durSec = Math.max(1, (airing.endMs - airing.startMs) / 1000);
-  const elapsedSec = Math.max(0, Math.min(durSec, (now - airing.startMs) / 1000));
+  els.dkTitle.textContent = airing.title;
+  els.dkYear.textContent = yearStr;
+  els.dkRem.textContent = `-${formatCountdown(airing.remaining)}`;
+  els.dkRem.hidden = false;
+  els.dkProgFill.style.width = pctStr;
 
-  els.nowKindLabel.textContent = kindLabel;
-  els.nowTitle.textContent = airing.title;
-  els.nowYear.textContent = yearStr;
-  els.nowRemaining.textContent = formatRemaining(airing.remaining);
-  els.nowElapsed.textContent = formatRuntimeClock(elapsedSec);
-  els.nowDuration.textContent = formatRuntimeClock(durSec);
-  els.nowProgressFill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
-
-  els.osdTitle.textContent = fullTitle;
-  els.osdMeta.textContent = `${kindLabel} · ${formatRemaining(airing.remaining)}`;
-  els.osdProgressFill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
+  els.osdTitle.textContent = airing.title;
+  els.osdYear.textContent = yearStr;
+  els.osdMeta.textContent = `${kindLabel} · ${formatCountdown(airing.remaining)} LEFT`;
+  els.osdProgressFill.style.width = pctStr;
 
   if (!els.zapOsd.hidden) {
-    els.zapShow.textContent = airing.title;
+    els.zapShow.textContent = `${airing.title}${yearStr ? ` (${yearStr})` : ""}`;
   }
 
   const upcoming = schedule.upcoming(now, 1);
   if (upcoming.length) {
-    els.nowNextLine.hidden = false;
-    els.nowNextTime.textContent = formatClock(upcoming[0].startMs);
-    els.nowNextTitle.textContent = upcoming[0].title;
+    els.dkNextBtn.hidden = false;
+    els.dkNextTime.textContent = formatClock(upcoming[0].startMs);
+    els.dkNextTitle.textContent = upcoming[0].title;
   } else {
-    els.nowNextLine.hidden = true;
+    els.dkNextBtn.hidden = true;
   }
 }
 
 function updateBumpOverlay(airing: Airing, ch: SpelunkrChannel): void {
   if (airing.kind === "bump" || airing.kind === "upNext") {
     els.bumpOverlay.hidden = false;
-    els.bumpBadge.textContent = airing.kind === "upNext" ? `UP NEXT · CH ${dialText(ch)}` : `STATION BREAK · ${ch.name}`;
+    els.bumpBadge.textContent =
+      airing.kind === "upNext" ? `UP NEXT · CH.${dialText(ch)}` : `STATION BREAK · ${ch.name}`;
     els.bumpText.textContent = airing.currentSlide || airing.slides[0] || ch.name;
     els.bumpSub.textContent = airing.audio?.title
-      ? `♪ ${airing.audio.title}${airing.audio.artist ? ` — ${airing.audio.artist}` : ""}`
-      : `ARCHIVETV · ${formatRemaining(airing.remaining)}`;
+      ? `${airing.audio.title}${airing.audio.artist ? ` — ${airing.audio.artist}` : ""}`
+      : `ARCHIVETV · ${formatRemainingText(airing.remaining)}`;
   } else {
     els.bumpOverlay.hidden = true;
   }
 }
 
-// --- Frosted Slide-Over "Up Next" Schedule Drawer ---
-let lastDrawerSig = "";
+// --- Shared Archival Schedule Folio (Slide-Over Drawer) ---
+let lastFolioSig = "";
 
-function renderDrawerSchedule(force = false): void {
+function renderFolioSchedule(force = false): void {
   if (!currentChannel) {
-    els.drawerScheduleList.replaceChildren();
-    lastDrawerSig = "";
+    els.flList.replaceChildren();
+    lastFolioSig = "";
     return;
   }
   const sched = currentSchedule ?? schedules.get(currentChannel.id) ?? null;
   const now = Date.now();
   const bucket = Math.floor(now / 20_000);
   const sig = `${currentChannel.id}|${sched ? "1" : "0"}|${bucket}`;
-  if (!force && sig === lastDrawerSig) return;
-  lastDrawerSig = sig;
+  if (!force && sig === lastFolioSig) return;
+  lastFolioSig = sig;
 
   if (!sched) {
-    els.drawerSub.textContent = "LOADING…";
+    els.flSub.textContent = "LOADING…";
     const li = document.createElement("li");
-    li.className = "drawer-row";
-    li.textContent = "Loading channel schedule…";
-    els.drawerScheduleList.replaceChildren(li);
+    li.className = "folio-row";
+    li.textContent = "Loading broadcast log…";
+    els.flList.replaceChildren(li);
     return;
   }
 
   const live = sched.airing(now);
   const upcoming = sched.upcoming(now, 12);
-  els.drawerSub.textContent = `${upcoming.length} UPCOMING`;
+  els.flSub.textContent = `${upcoming.length} UPCOMING`;
 
   const rows: Array<{ airing: Airing; isLive: boolean }> = [
     { airing: live, isLive: true },
@@ -496,45 +574,45 @@ function renderDrawerSchedule(force = false): void {
   const frag = document.createDocumentFragment();
   for (const { airing, isLive } of rows) {
     const li = document.createElement("li");
-    li.className = "drawer-row" + (isLive ? " is-live" : "");
+    li.className = "folio-row" + (isLive ? " is-live" : "");
 
     const timeCell = document.createElement("div");
-    timeCell.className = "drawer-time";
+    timeCell.className = "folio-time";
     if (isLive) {
       const tag = document.createElement("span");
-      tag.className = "drawer-live-tag";
-      tag.textContent = "ON NOW";
+      tag.className = "folio-live-tag";
+      tag.textContent = "ON AIR";
       timeCell.append(tag);
     } else {
       timeCell.textContent = formatClock(airing.startMs);
     }
 
     const mainCell = document.createElement("div");
-    mainCell.className = "drawer-main";
+    mainCell.className = "folio-main";
     const titleSpan = document.createElement("span");
-    titleSpan.className = "drawer-title";
+    titleSpan.className = "folio-title";
     titleSpan.textContent = airing.title;
     mainCell.append(titleSpan);
     if (airing.program?.year) {
       const yearSpan = document.createElement("span");
-      yearSpan.className = "drawer-year";
+      yearSpan.className = "folio-year";
       yearSpan.textContent = String(airing.program.year);
       mainCell.append(yearSpan);
     }
 
     const durCell = document.createElement("div");
-    durCell.className = "drawer-dur";
+    durCell.className = "folio-dur";
     durCell.textContent = isLive
-      ? formatRemaining(airing.remaining)
-      : formatRuntimeClock(Math.max(1, (airing.endMs - airing.startMs) / 1000));
+      ? `-${formatCountdown(airing.remaining)}`
+      : formatDurationBadge(Math.max(60, (airing.endMs - airing.startMs) / 1000));
 
     li.append(timeCell, mainCell, durCell);
 
     if (isLive) {
       const bar = document.createElement("div");
-      bar.className = "drawer-live-bar";
+      bar.className = "folio-live-bar";
       const fill = document.createElement("div");
-      fill.className = "drawer-live-fill";
+      fill.className = "folio-live-fill";
       fill.style.width = `${(airing.progress * 100).toFixed(1)}%`;
       bar.append(fill);
       li.append(bar);
@@ -543,10 +621,10 @@ function renderDrawerSchedule(force = false): void {
     frag.append(li);
   }
 
-  els.drawerScheduleList.replaceChildren(frag);
+  els.flList.replaceChildren(frag);
 }
 
-// --- Adaptive Satellite EPG Timeline Engine (90-Min Tesla / 2-Hr Desktop) ---
+// --- Adaptive Studio Guide Timeline Engine (90-Min Tesla / 2-Hr Desktop + Continuous Vermilion Playhead) ---
 const TIMELINE_SLOT_MS = 30 * 60_000;
 let timelineOffsetSlots = 0;
 let lastRulerKey = "";
@@ -558,7 +636,7 @@ function getTimelineSlots(): number {
 function getTimelineBounds(nowMs: number): {
   startMs: number;
   endMs: number;
-  nowPct: number | null;
+  nowFrac: number | null;
   slots: number;
   windowMs: number;
 } {
@@ -567,13 +645,13 @@ function getTimelineBounds(nowMs: number): {
   const baseStart = Math.floor(nowMs / TIMELINE_SLOT_MS) * TIMELINE_SLOT_MS;
   const startMs = baseStart + timelineOffsetSlots * TIMELINE_SLOT_MS;
   const endMs = startMs + windowMs;
-  const nowPct =
-    nowMs >= startMs && nowMs <= endMs ? ((nowMs - startMs) / windowMs) * 100 : null;
-  return { startMs, endMs, nowPct, slots, windowMs };
+  const nowFrac =
+    nowMs >= startMs && nowMs <= endMs ? (nowMs - startMs) / windowMs : null;
+  return { startMs, endMs, nowFrac, slots, windowMs };
 }
 
-function renderTimeRuler(startMs: number, nowPct: number | null, slots: number): void {
-  const rulerKey = `${startMs}|${nowPct !== null ? nowPct.toFixed(1) : "none"}|${timelineOffsetSlots}|${slots}`;
+function renderTimeRuler(startMs: number, nowFrac: number | null, slots: number): void {
+  const rulerKey = `${startMs}|${nowFrac !== null ? nowFrac.toFixed(3) : "none"}|${timelineOffsetSlots}|${slots}`;
   if (rulerKey === lastRulerKey) return;
   lastRulerKey = rulerKey;
 
@@ -587,13 +665,17 @@ function renderTimeRuler(startMs: number, nowPct: number | null, slots: number):
     slot.textContent = formatClock(startMs + i * TIMELINE_SLOT_MS);
     frag.append(slot);
   }
-  if (nowPct !== null) {
-    const pip = document.createElement("div");
-    pip.className = "ruler-now-pip";
-    pip.style.left = `${nowPct.toFixed(2)}%`;
-    frag.append(pip);
-  }
   els.guideTimeRuler.replaceChildren(frag);
+
+  // Position Continuous Vermilion Playhead Cap & Vertical Line across ALL channels
+  if (nowFrac !== null) {
+    els.paneGrid.style.setProperty("--now-frac", nowFrac.toFixed(4));
+    els.playheadCap.hidden = false;
+    els.playheadLine.hidden = false;
+  } else {
+    els.playheadCap.hidden = true;
+    els.playheadLine.hidden = true;
+  }
 }
 
 type GuideRowRefs = {
@@ -602,7 +684,7 @@ type GuideRowRefs = {
   blocksLayer: HTMLDivElement;
   nameClip: HTMLSpanElement;
   nameText: HTMLSpanElement;
-  favDot: HTMLSpanElement;
+  favIcon: SVGSVGElement;
   lastBlocksSig: string;
 };
 
@@ -640,11 +722,22 @@ window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
     if (viewMode === "guide" && channels.length) {
-      renderGuideList();
-      refreshChannelMarquees();
+      renderActiveBrowsePane();
     }
   }, 120);
 });
+
+function createStarSvg(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("row-fav-icon");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z");
+  svg.append(path);
+  return svg;
+}
 
 function updateGuideRowContent(
   refs: GuideRowRefs,
@@ -657,11 +750,11 @@ function updateGuideRowContent(
 ): void {
   const isActive = currentChannel?.id === ch.id;
   refs.li.classList.toggle("is-active", isActive);
-  refs.favDot.hidden = !favorites.has(ch.id);
+  refs.favIcon.style.display = favorites.has(ch.id) ? "" : "none";
 
   const sched = schedules.get(ch.id);
   const minuteBucket = Math.floor(now / 20_000);
-  const sig = `${startMs}|${slots}|${sched ? "1" : "0"}|${minuteBucket}`;
+  const sig = `${startMs}|${slots}|${isActive ? "1" : "0"}|${sched ? "1" : "0"}|${minuteBucket}`;
   if (refs.lastBlocksSig === sig) return;
   refs.lastBlocksSig = sig;
 
@@ -679,7 +772,7 @@ function updateGuideRowContent(
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     const nextItem = items[i + 1];
-    // Bridge short station breaks/commercials (<=3m) so consecutive shows butt cleanly
+    // Bridge short station breaks/commercials (<=3m) so consecutive programs butt cleanly
     const visualEndMs =
       nextItem && nextItem.startMs > item.endMs && nextItem.startMs - item.endMs <= 3 * 60_000
         ? nextItem.startMs
@@ -690,12 +783,13 @@ function updateGuideRowContent(
     if (clampedEnd <= clampedStart) continue;
 
     const leftPct = ((clampedStart - startMs) / windowMs) * 100;
-    const widthPct = Math.max(1.2, ((clampedEnd - clampedStart) / windowMs) * 100);
+    const widthPct = Math.max(1.4, ((clampedEnd - clampedStart) / windowMs) * 100);
     const isLive = now >= item.startMs && now < visualEndMs;
+    const isActiveLive = isActive && isLive;
     const contLeft = item.startMs < startMs;
     const contRight = item.endMs > endMs;
     const durSec = Math.max(1, (item.endMs - item.startMs) / 1000);
-    const runtimeStr = formatRuntimeClock(durSec);
+    const remSec = Math.max(0, (item.endMs - now) / 1000);
 
     const block = document.createElement("div");
     block.className =
@@ -705,7 +799,7 @@ function updateGuideRowContent(
       (contRight ? " cont-right" : "");
     block.style.left = `${leftPct.toFixed(3)}%`;
     block.style.width = `${widthPct.toFixed(3)}%`;
-    block.title = `${item.title}${item.program?.year ? ` (${item.program.year})` : ""} · ${formatClock(item.startMs)} – ${formatClock(item.endMs)} (${runtimeStr})`;
+    block.title = `${item.title}${item.program?.year ? ` (${item.program.year})` : ""} · ${formatClock(item.startMs)} – ${formatClock(item.endMs)}`;
 
     const titleRow = document.createElement("div");
     titleRow.className = "tl-title-row";
@@ -720,7 +814,7 @@ function updateGuideRowContent(
       titleSpan.className = "tl-title";
       titleSpan.textContent = item.title;
       titleRow.append(titleSpan);
-      if (item.program?.year && widthPct >= 16) {
+      if (item.program?.year && widthPct >= 18) {
         const yearSpan = document.createElement("span");
         yearSpan.className = "tl-year";
         yearSpan.textContent = String(item.program.year);
@@ -736,21 +830,25 @@ function updateGuideRowContent(
     block.append(titleRow);
 
     if (widthPct >= 8) {
-      const meta = document.createElement("div");
+      const metaRow = document.createElement("div");
+      metaRow.className = "tl-meta-row";
+      const meta = document.createElement("span");
       meta.className = "tl-meta";
-      meta.textContent = runtimeStr;
-      block.append(meta);
-    }
+      meta.textContent = isLive ? formatRemainingText(remSec) : formatDurationBadge(durSec);
+      metaRow.append(meta);
 
-    if (isLive) {
-      const prog = document.createElement("div");
-      prog.className = "tl-live-bar";
-      const fill = document.createElement("div");
-      fill.className = "tl-live-fill";
-      const pct = Math.max(0, Math.min(100, ((now - item.startMs) / Math.max(1, item.endMs - item.startMs)) * 100));
-      fill.style.width = `${pct.toFixed(1)}%`;
-      prog.append(fill);
-      block.append(prog);
+      if (isActiveLive && widthPct >= 22) {
+        const folioCue = document.createElement("button");
+        folioCue.type = "button";
+        folioCue.className = "tl-folio-cue";
+        folioCue.textContent = "FOLIO ›";
+        folioCue.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openFolio();
+        });
+        metaRow.append(folioCue);
+      }
+      block.append(metaRow);
     }
 
     frag.append(block);
@@ -762,15 +860,15 @@ function updateGuideRowContent(
 function renderGuideList(scrollActiveIntoView = false): void {
   const list = visibleChannels();
   const now = Date.now();
-  const { startMs, endMs, nowPct, slots, windowMs } = getTimelineBounds(now);
-  renderTimeRuler(startMs, nowPct, slots);
-  els.guideChCount.textContent = list.length ? `${list.length} CH` : "";
+  const { startMs, endMs, nowFrac, slots, windowMs } = getTimelineBounds(now);
+  renderTimeRuler(startMs, nowFrac, slots);
+  els.guideChCount.textContent = list.length ? `${String(list.length).padStart(2, "0")} CH` : "";
 
   if (!list.length) {
     els.guideStatus.hidden = false;
     els.guideStatus.textContent =
       activeCategory === "favs"
-        ? "No favorite channels yet — tap ★ in the top panel to pin a channel here."
+        ? "No pinned channels yet — tap the star in the top broadcast console to pin favorites here."
         : "No channels in this category.";
     els.guideList.replaceChildren();
     guideRowCache.clear();
@@ -781,7 +879,6 @@ function renderGuideList(scrollActiveIntoView = false): void {
   els.guideStatus.hidden = true;
   const orderKey = list.map((c) => c.id).join(",");
 
-  // Fast in-place update when channel list hasn't changed (prevents dropped taps & scroll jank during hydration)
   if (orderKey === renderedChannelOrderKey && guideRowCache.size === list.length) {
     for (const ch of list) {
       const refs = guideRowCache.get(ch.id);
@@ -801,16 +898,15 @@ function renderGuideList(scrollActiveIntoView = false): void {
     li.className = "guide-row";
     li.dataset.id = ch.id;
 
-    // Channel cell: dial + colored icon + marquee-capable channel name + category
     const chCell = document.createElement("div");
     chCell.className = "row-ch";
     const dial = document.createElement("span");
     dial.className = "row-dial";
     dial.textContent = dialText(ch);
-    const icon = document.createElement("span");
-    icon.className = "row-icon" + (ch.emoji ? "" : " is-monogram");
-    icon.style.setProperty("--ch-color", ch.color || "#165e91");
-    icon.textContent = ch.emoji || channelMonogram(ch);
+    const pinBar = document.createElement("span");
+    pinBar.className = "row-pin-bar";
+    pinBar.style.setProperty("--ch-color", ch.color || "#6a7d8a");
+
     const chMeta = document.createElement("div");
     chMeta.className = "row-ch-meta";
     const chNameRow = document.createElement("div");
@@ -821,18 +917,16 @@ function renderGuideList(scrollActiveIntoView = false): void {
     nameText.className = "row-ch-name-text";
     nameText.textContent = ch.name;
     nameClip.append(nameText);
-    const favDot = document.createElement("span");
-    favDot.className = "row-fav-dot";
-    favDot.textContent = "★";
-    favDot.hidden = !favorites.has(ch.id);
-    chNameRow.append(nameClip, favDot);
+    const favIcon = createStarSvg();
+    favIcon.style.display = favorites.has(ch.id) ? "" : "none";
+    chNameRow.append(nameClip, favIcon);
+
     const chCat = document.createElement("span");
     chCat.className = "row-ch-cat";
-    chCat.textContent = channelCategory(ch.family);
+    chCat.textContent = shortCategory(ch.family);
     chMeta.append(chNameRow, chCat);
-    chCell.append(dial, icon, chMeta);
+    chCell.append(dial, pinBar, chMeta);
 
-    // Proportional EPG timeline track
     const timeline = document.createElement("div");
     timeline.className = "row-timeline";
     const blocksLayer = document.createElement("div");
@@ -842,14 +936,14 @@ function renderGuideList(scrollActiveIntoView = false): void {
     li.append(chCell, timeline);
     li.addEventListener("click", () => {
       if (currentChannel?.id === ch.id) {
-        closeDrawer();
+        closeFolio();
         setViewMode("watch");
       } else {
         void tuneChannel(ch);
       }
     });
 
-    const refs: GuideRowRefs = { li, timeline, blocksLayer, nameClip, nameText, favDot, lastBlocksSig: "" };
+    const refs: GuideRowRefs = { li, timeline, blocksLayer, nameClip, nameText, favIcon, lastBlocksSig: "" };
     updateGuideRowContent(refs, ch, now, startMs, endMs, slots, windowMs);
     guideRowCache.set(ch.id, refs);
     frag.append(li);
@@ -863,13 +957,125 @@ function renderGuideList(scrollActiveIntoView = false): void {
   }
 }
 
+// --- Zero-Truncation "On Now" Archival Index Cards (with NOW / +30M / +60M Discrete Jump) ---
+let lastNowCardsSig = "";
+
+function renderNowCards(force = false): void {
+  const list = visibleChannels();
+  const now = Date.now();
+  const targetMs = now + nowJumpMin * 60_000;
+  const isFuture = nowJumpMin > 0;
+  const bucket = Math.floor(now / 20_000);
+  const loadedCount = list.reduce((acc, c) => acc + (schedules.has(c.id) ? 1 : 0), 0);
+  const sig = `${activeCategory}|${nowJumpMin}|${currentChannel?.id ?? ""}|${loadedCount}|${bucket}`;
+  if (!force && sig === lastNowCardsSig) return;
+  lastNowCardsSig = sig;
+
+  if (!list.length) {
+    els.nowCardsStatus.hidden = false;
+    els.nowCardsStatus.textContent =
+      activeCategory === "favs"
+        ? "No pinned channels yet — tap the star in the top broadcast console to pin favorites here."
+        : "No channels in this category.";
+    els.nowCardsGrid.replaceChildren();
+    return;
+  }
+
+  els.nowCardsStatus.hidden = true;
+  const frag = document.createDocumentFragment();
+
+  for (const ch of list) {
+    const isActive = currentChannel?.id === ch.id;
+    const sched = schedules.get(ch.id);
+    const airing = sched ? sched.airing(targetMs) : null;
+
+    const card = document.createElement("div");
+    card.className = "now-card" + (isActive ? " is-active" : "");
+    card.setAttribute("role", "listitem");
+
+    const topBlock = document.createElement("div");
+
+    const head = document.createElement("div");
+    head.className = "nc-head";
+
+    const chLeft = document.createElement("div");
+    chLeft.className = "nc-ch-left";
+    const dial = document.createElement("span");
+    dial.className = "nc-dial";
+    dial.textContent = dialText(ch);
+    const pin = document.createElement("span");
+    pin.className = "nc-pin";
+    pin.style.setProperty("--ch-color", ch.color || "#6a7d8a");
+    const chName = document.createElement("span");
+    chName.className = "nc-ch-name";
+    chName.textContent = ch.name;
+    chLeft.append(dial, pin, chName);
+
+    const badge = document.createElement("span");
+    badge.className = "nc-time-badge" + (isFuture ? " is-future" : "");
+    if (!airing) {
+      badge.textContent = "…";
+    } else if (isFuture) {
+      badge.textContent = formatClock(targetMs);
+    } else {
+      badge.textContent = formatRemainingText(airing.remaining);
+    }
+
+    head.append(chLeft, badge);
+
+    const title = document.createElement("div");
+    title.className = "nc-title";
+    if (!airing) {
+      title.textContent = "Loading schedule…";
+    } else {
+      title.textContent = airing.title;
+      if (airing.program?.year) {
+        const yr = document.createElement("span");
+        yr.className = "nc-year";
+        yr.textContent = String(airing.program.year);
+        title.append(yr);
+      }
+    }
+
+    topBlock.append(head, title);
+
+    const foot = document.createElement("div");
+    foot.className = "nc-foot";
+    const bar = document.createElement("div");
+    bar.className = "nc-bar";
+    const fill = document.createElement("div");
+    fill.className = "nc-bar-fill" + (isFuture ? " is-future" : "");
+    fill.style.width = isFuture ? "100%" : airing ? `${(airing.progress * 100).toFixed(1)}%` : "0%";
+    bar.append(fill);
+
+    const cat = document.createElement("span");
+    cat.className = "nc-cat";
+    cat.textContent = isActive ? "TUNED · TAP TO WATCH" : shortCategory(ch.family);
+
+    foot.append(bar, cat);
+    card.append(topBlock, foot);
+
+    card.addEventListener("click", () => {
+      if (currentChannel?.id === ch.id) {
+        closeFolio();
+        setViewMode("watch");
+      } else {
+        void tuneChannel(ch);
+      }
+    });
+
+    frag.append(card);
+  }
+
+  els.nowCardsGrid.replaceChildren(frag);
+}
+
 function toggleFavorite(channelId: string): void {
   if (favorites.has(channelId)) favorites.delete(channelId);
   else favorites.add(channelId);
   saveFavorites();
   syncControlButtons();
-  renderGuideList();
-  refreshChannelMarquees();
+  renderActiveBrowsePane();
 }
 
 // --- Channel Tuning & Live Schedule Synchronization ---
@@ -878,7 +1084,7 @@ async function playCurrentAiring(ch: SpelunkrChannel, schedule: ChannelSchedule,
   activeAiringId = airing.id;
   updateNowPlayingUi(ch, schedule);
   updateBumpOverlay(airing, ch);
-  if (drawerOpen) renderDrawerSchedule(true);
+  if (folioOpen) renderFolioSchedule(true);
 
   if (airing.kind === "bump" || airing.kind === "upNext") {
     player.stop();
@@ -899,14 +1105,14 @@ async function playCurrentAiring(ch: SpelunkrChannel, schedule: ChannelSchedule,
 
   if (!airing.mediaIdentifier || !airing.mediaFile) {
     els.tuneOverlay.hidden = false;
-    els.tuneChannel.textContent = `CH ${dialText(ch)} · ${ch.name}`;
+    els.tuneChannel.textContent = `CH.${dialText(ch)} · ${ch.name}`;
     els.tuneMsg.textContent = "This scheduled tape has no MP4 file — waiting for next program…";
     return;
   }
 
   const url = client.mediaUrl(airing.mediaIdentifier, airing.mediaFile);
   els.tuneOverlay.hidden = false;
-  els.tuneChannel.textContent = `CH ${dialText(ch)} · ${ch.name}`;
+  els.tuneChannel.textContent = `CH.${dialText(ch)} · ${ch.name}`;
   els.tuneMsg.textContent = `Tuning ${airing.title}…`;
 
   try {
@@ -939,22 +1145,25 @@ async function playCurrentAiring(ch: SpelunkrChannel, schedule: ChannelSchedule,
     if (gen !== tuneGeneration) return;
     const msg = err instanceof Error ? err.message : String(err);
     els.tuneOverlay.hidden = false;
-    els.tuneChannel.textContent = `CH ${dialText(ch)} · ${ch.name}`;
+    els.tuneChannel.textContent = `CH.${dialText(ch)} · ${ch.name}`;
     els.tuneMsg.textContent = `Playback error: ${msg}`;
     els.nowTelemetry.textContent = `Error: ${msg}`;
   }
 }
 
 async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> {
-  // Synchronously unlock Web Audio inside user activation before any async network awaits
+  // Synchronously unlock Web Audio inside user activation before any async awaits
   player.unlockAudio();
   bumpAudio.unlock();
 
   const gen = ++tuneGeneration;
+  const isSwitch = currentChannel !== null && currentChannel.id !== ch.id;
   currentChannel = ch;
   currentSchedule = null;
   activeAiringId = null;
   localStorage.setItem(LS_LAST_CH, ch.id);
+
+  if (isSwitch) triggerTuneFlash();
 
   player.stop();
   bumpAudio.stop();
@@ -963,21 +1172,21 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
   if (viewMode === "watch" && els.watchOsd.classList.contains("visible")) {
     clearTimeout(osdTimer);
   }
-  els.tuneChannel.textContent = `CH ${dialText(ch)} · ${ch.name}`;
+  els.tuneChannel.textContent = `CH.${dialText(ch)} · ${ch.name}`;
   els.tuneMsg.textContent = "Loading broadcast schedule…";
 
   if (showZap) flashZapBanner(ch);
   updateNowPlayingUi(ch, null);
-  renderGuideList(showZap);
-  if (drawerOpen) renderDrawerSchedule(true);
+  renderActiveBrowsePane(showZap);
+  if (folioOpen) renderFolioSchedule(true);
 
   try {
     const schedule = await client.loadSchedule(ch);
     if (gen !== tuneGeneration) return;
     schedules.set(ch.id, schedule);
     currentSchedule = schedule;
-    renderGuideList();
-    if (drawerOpen) renderDrawerSchedule(true);
+    renderActiveBrowsePane();
+    if (folioOpen) renderFolioSchedule(true);
     await playCurrentAiring(ch, schedule, gen);
   } catch (err) {
     if (gen !== tuneGeneration) return;
@@ -988,15 +1197,19 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
   }
 }
 
-function surfChannel(delta: number): void {
+function surfChannel(delta: number, quietZap = false): void {
   const list = visibleChannels().length ? visibleChannels() : channels;
   if (!list.length) return;
   const idx = currentChannel ? list.findIndex((c) => c.id === currentChannel!.id) : -1;
   const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+  if (quietZap && viewMode === "watch") {
+    els.watchOsd.classList.remove("visible");
+    clearTimeout(osdTimer);
+  }
   void tuneChannel(list[nextIdx], true);
 }
 
-// Background schedule hydrator so the entire 39-channel guide shows real live titles
+// Background schedule hydrator so all channels populate live titles & cards
 async function hydrateGuideSchedules(list: SpelunkrChannel[]): Promise<void> {
   const concurrency = 4;
   let cursor = 0;
@@ -1009,9 +1222,9 @@ async function hydrateGuideSchedules(list: SpelunkrChannel[]): Promise<void> {
         const sched = await client.loadSchedule(ch);
         schedules.set(ch.id, sched);
       } catch {
-        // Ignore individual manifest failures so the rest of the guide still loads
+        // Ignore individual manifest failures so the rest of the lineup loads
       }
-      if (viewMode === "guide") renderGuideList();
+      if (viewMode === "guide") renderActiveBrowsePane();
     }
   };
 
@@ -1029,7 +1242,6 @@ setInterval(() => {
     updateNowPlayingUi(currentChannel, currentSchedule);
     updateBumpOverlay(airing, currentChannel);
 
-    // Seamlessly transition when a bump/upNext card finishes or a new airing begins
     if (activeAiringId && airing.id !== activeAiringId) {
       void playCurrentAiring(currentChannel, currentSchedule, tuneGeneration);
     } else if ((airing.kind === "bump" || airing.kind === "upNext") && airing.audio) {
@@ -1038,10 +1250,10 @@ setInterval(() => {
   }
 }, 1000);
 
-// Refresh guide & drawer progress bars every 20 seconds
+// Refresh guide playhead, progress bars, On Now cards & folio every 20 seconds
 setInterval(() => {
-  if (viewMode === "guide" && channels.length) renderGuideList();
-  if (drawerOpen) renderDrawerSchedule();
+  if (viewMode === "guide" && channels.length) renderActiveBrowsePane();
+  if (folioOpen) renderFolioSchedule();
 }, 20_000);
 
 // --- Global User-Gesture Audio Unlock ---
@@ -1058,6 +1270,9 @@ window.addEventListener("pointerdown", unlockOnGesture, { capture: true, passive
 window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: true });
 
 // --- Event Wiring ---
+els.tabGrid.addEventListener("click", () => setBrowseTab("grid"));
+els.tabNow.addEventListener("click", () => setBrowseTab("now"));
+
 els.tlPrev.addEventListener("click", () => {
   if (timelineOffsetSlots > 0) {
     timelineOffsetSlots--;
@@ -1077,6 +1292,16 @@ els.tlNext.addEventListener("click", () => {
   }
 });
 
+els.railJumps.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".jump-key");
+  if (!btn) return;
+  nowJumpMin = Number(btn.dataset.jumpMin || "0");
+  for (const el of els.railJumps.querySelectorAll(".jump-key")) {
+    el.classList.toggle("active", el === btn);
+  }
+  renderNowCards(true);
+});
+
 els.categoryTabs.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".cat-btn");
   if (!btn) return;
@@ -1084,24 +1309,48 @@ els.categoryTabs.addEventListener("click", (e) => {
   for (const el of els.categoryTabs.querySelectorAll(".cat-btn")) {
     el.classList.toggle("active", el === btn);
   }
-  renderGuideList(true);
+  renderActiveBrowsePane(true);
 });
 
+// Watch Mode Direct Touch: Tap toggles Whisper Console · Vertical Swipe (>55px) zaps channels quietly!
 let lastMouseOsdAt = 0;
 let osdShownByMouseAt = 0;
+let swipeStartY: number | null = null;
+let swipeConsumedAt = 0;
+
+els.tvShell.addEventListener("pointerdown", (e) => {
+  if (viewMode !== "watch" || (e.target as HTMLElement).closest("button")) return;
+  swipeStartY = e.clientY;
+});
+
+els.tvShell.addEventListener("pointerup", (e) => {
+  if (swipeStartY === null) return;
+  const dy = e.clientY - swipeStartY;
+  swipeStartY = null;
+  if (viewMode === "watch" && !folioOpen && !calOpen && Math.abs(dy) > 55) {
+    swipeConsumedAt = performance.now();
+    surfChannel(dy < 0 ? 1 : -1, true);
+  }
+});
 
 els.tvShell.addEventListener("click", (e) => {
   if ((e.target as HTMLElement).closest("button")) return;
+  if (performance.now() - swipeConsumedAt < 300) return;
+
   if (viewMode !== "watch") {
-    closeDrawer();
+    closeFolio();
+    closeCalibration();
     setViewMode("watch");
   } else {
-    if (drawerOpen) {
-      closeDrawer();
+    if (calOpen) {
+      closeCalibration();
+      return;
+    }
+    if (folioOpen) {
+      closeFolio();
       return;
     }
     const now = performance.now();
-    // If this tap just unlocked audio or mouse movement just woke the OSD milliseconds ago, keep it visible
     if (now - unlockedByGestureAt < 450 || now - osdShownByMouseAt < 450) {
       showOsdTemporarily();
       return;
@@ -1115,9 +1364,8 @@ els.tvShell.addEventListener("click", (e) => {
   }
 });
 
-// Reveal Watch Mode OSD gently on desktop mouse movement so controls are always discoverable
 els.tvShell.addEventListener("pointermove", (e) => {
-  if (viewMode !== "watch" || drawerOpen || e.pointerType !== "mouse") return;
+  if (viewMode !== "watch" || folioOpen || calOpen || e.pointerType !== "mouse") return;
   const now = performance.now();
   if (now - lastMouseOsdAt < 400) return;
   lastMouseOsdAt = now;
@@ -1127,62 +1375,57 @@ els.tvShell.addEventListener("pointermove", (e) => {
   showOsdTemporarily();
 });
 
-els.previewExpandHint.addEventListener("click", (e) => {
+// Watch <-> Guide & Strip Buttons
+els.bvmFullBadge.addEventListener("click", (e) => {
   e.stopPropagation();
-  closeDrawer();
+  closeFolio();
   setViewMode("watch");
 });
-els.btnHeaderWatch.addEventListener("click", () => {
-  closeDrawer();
-  setViewMode("watch");
-});
-els.btnWatchFull.addEventListener("click", () => {
-  closeDrawer();
+els.dkWatch.addEventListener("click", () => {
+  closeFolio();
   setViewMode("watch");
 });
 els.osdGuide.addEventListener("click", (e) => {
   e.stopPropagation();
-  closeDrawer();
+  closeFolio();
   setViewMode("guide");
 });
 
-// Up Next Slide-Over Drawer triggers
-els.osdChannelPill.addEventListener("click", (e) => {
+// Unified Hardware Channel Dial & Folio Triggers
+els.osdChDown.addEventListener("click", (e) => {
   e.stopPropagation();
-  toggleDrawer();
-});
-els.osdUpnext.addEventListener("click", (e) => {
-  e.stopPropagation();
-  toggleDrawer();
-});
-els.btnUpnext.addEventListener("click", () => toggleDrawer());
-els.drawerBackdrop.addEventListener("click", closeDrawer);
-els.drawerClose.addEventListener("click", closeDrawer);
-els.drawerWatchBtn.addEventListener("click", () => {
-  closeDrawer();
-  setViewMode("watch");
-});
-els.drawerChPrev.addEventListener("click", () => surfChannel(-1));
-els.drawerChNext.addEventListener("click", () => surfChannel(1));
-els.drawerFav.addEventListener("click", () => {
-  if (currentChannel) toggleFavorite(currentChannel.id);
-});
-
-els.btnChDown.addEventListener("click", () => surfChannel(-1));
-els.btnChUp.addEventListener("click", () => surfChannel(1));
-els.osdChDown.addEventListener("click", () => {
   surfChannel(-1);
   showOsdTemporarily();
 });
-els.osdChUp.addEventListener("click", () => {
+els.osdChUp.addEventListener("click", (e) => {
+  e.stopPropagation();
   surfChannel(1);
   showOsdTemporarily();
 });
+els.osdChannelPill.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleFolio();
+});
+els.dkNextBtn.addEventListener("click", () => toggleFolio());
 
-els.nowFav.addEventListener("click", () => {
+els.folioBackdrop.addEventListener("click", closeFolio);
+els.flClose.addEventListener("click", closeFolio);
+els.flPrev.addEventListener("click", () => surfChannel(-1));
+els.flNext.addEventListener("click", () => surfChannel(1));
+els.flWatch.addEventListener("click", () => {
+  closeFolio();
+  setViewMode("watch");
+});
+
+// Pin Favorites
+els.dkFav.addEventListener("click", () => {
+  if (currentChannel) toggleFavorite(currentChannel.id);
+});
+els.flFav.addEventListener("click", () => {
   if (currentChannel) toggleFavorite(currentChannel.id);
 });
 
+// Audio & Playback
 const toggleMute = () => {
   if (player.needsAudioUnlock || performance.now() - unlockedByGestureAt < 450) {
     unlockedByGestureAt = 0;
@@ -1198,105 +1441,29 @@ const toggleMute = () => {
   bumpAudio.setMuted(nextMuted);
   syncControlButtons();
 };
-els.btnMute.addEventListener("click", toggleMute);
-els.osdMute.addEventListener("click", () => {
+
+els.dkSound.addEventListener("click", toggleMute);
+els.osdMute.addEventListener("click", (e) => {
+  e.stopPropagation();
   toggleMute();
   showOsdTemporarily();
 });
 
-els.osdPlay.addEventListener("click", () => {
+els.osdPlay.addEventListener("click", (e) => {
+  e.stopPropagation();
   player.toggle();
   syncControlButtons();
   showOsdTemporarily();
 });
 
-const toggleCrt = () => {
-  crtEnabled = !crtEnabled;
-  localStorage.setItem(LS_CRT, crtEnabled ? "1" : "0");
-  player.setCrtEnabled(crtEnabled);
-  syncControlButtons();
-};
-els.btnCrt.addEventListener("click", toggleCrt);
-els.osdCrt.addEventListener("click", () => {
-  toggleCrt();
-  showOsdTemporarily();
-});
-
-els.osdAspect.addEventListener("click", () => {
-  const order: AspectMode[] = ["fit", "4:3", "fill"];
-  aspectMode = order[(order.indexOf(aspectMode) + 1) % order.length];
-  localStorage.setItem(LS_ASPECT, aspectMode);
-  player.setAspectMode(aspectMode);
-  syncControlButtons();
-  showOsdTemporarily();
-});
-
-els.osdFullscreen.addEventListener("click", () => {
-  if (document.fullscreenElement) void document.exitFullscreen();
-  else void document.documentElement.requestFullscreen().catch(() => {});
-  showOsdTemporarily();
-});
-
-document.addEventListener("fullscreenchange", () => {
-  syncControlButtons();
-});
-
-// Keyboard shortcuts (desktop testing & steering/bluetooth remotes)
-window.addEventListener("keydown", (e) => {
-  if (!els.settingsSheet.hidden) {
-    if (e.key === "Escape") closeSettings();
-    return;
-  }
-  if (e.key === "ArrowUp" || e.key === "PageUp") {
-    e.preventDefault();
-    surfChannel(-1);
-  } else if (e.key === "ArrowDown" || e.key === "PageDown") {
-    e.preventDefault();
-    surfChannel(1);
-  } else if (e.key === "m" || e.key === "M") {
-    toggleMute();
-  } else if (e.key === "Escape") {
-    if (drawerOpen) {
-      closeDrawer();
-    } else if (viewMode === "guide") {
-      setViewMode("watch");
-    } else if (els.watchOsd.classList.contains("visible") && !player.needsAudioUnlock) {
-      els.watchOsd.classList.remove("visible");
-      clearTimeout(osdTimer);
-    }
-  } else if (e.key === "g" || e.key === "G") {
-    closeDrawer();
-    setViewMode(viewMode === "guide" ? "watch" : "guide");
-  } else if (e.key === "i" || e.key === "I" || e.key === "u" || e.key === "U") {
-    toggleDrawer();
-  } else if (e.key === " ") {
-    e.preventDefault();
-    player.toggle();
-    syncControlButtons();
-    if (viewMode === "watch") showOsdTemporarily();
-  }
-});
-
-// --- Settings Sheet ---
-function openSettings(): void {
-  syncControlButtons();
-  els.settingsSheet.hidden = false;
-}
-
-function closeSettings(): void {
-  els.settingsSheet.hidden = true;
-}
-
-els.settingsBtn.addEventListener("click", openSettings);
-els.osdSettings.addEventListener("click", (e) => {
+// Shared Monitor Calibration Popover
+els.dkCal.addEventListener("click", toggleCalibration);
+els.osdCal.addEventListener("click", (e) => {
   e.stopPropagation();
-  openSettings();
+  toggleCalibration();
 });
-els.btnSettingsClose.addEventListener("click", closeSettings);
-els.btnSettingsX.addEventListener("click", closeSettings);
-els.settingsSheet.addEventListener("click", (e) => {
-  if (e.target === els.settingsSheet) closeSettings();
-});
+els.calBackdrop.addEventListener("click", closeCalibration);
+els.calClose.addEventListener("click", closeCalibration);
 
 els.setAspectGroup.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".seg-btn");
@@ -1308,17 +1475,63 @@ els.setAspectGroup.addEventListener("click", (e) => {
   syncControlButtons();
 });
 
-els.setCrt.addEventListener("change", () => {
-  crtEnabled = els.setCrt.checked;
+els.setCrt.addEventListener("click", () => {
+  crtEnabled = !crtEnabled;
   localStorage.setItem(LS_CRT, crtEnabled ? "1" : "0");
   player.setCrtEnabled(crtEnabled);
   syncControlButtons();
 });
 
-els.setHud.addEventListener("change", () => {
-  hudEnabled = els.setHud.checked;
+els.setHud.addEventListener("click", () => {
+  hudEnabled = !hudEnabled;
   localStorage.setItem(LS_HUD, hudEnabled ? "1" : "0");
   syncControlButtons();
+});
+
+els.calFullscreen.addEventListener("click", () => {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen().catch(() => {});
+  closeCalibration();
+});
+
+document.addEventListener("fullscreenchange", () => {
+  syncControlButtons();
+});
+
+// Keyboard shortcuts (desktop testing & Bluetooth/steering remotes)
+window.addEventListener("keydown", (e) => {
+  if (calOpen) {
+    if (e.key === "Escape") closeCalibration();
+    return;
+  }
+  if (e.key === "ArrowUp" || e.key === "PageUp") {
+    e.preventDefault();
+    surfChannel(-1);
+  } else if (e.key === "ArrowDown" || e.key === "PageDown") {
+    e.preventDefault();
+    surfChannel(1);
+  } else if (e.key === "m" || e.key === "M") {
+    toggleMute();
+  } else if (e.key === "Escape") {
+    if (folioOpen) {
+      closeFolio();
+    } else if (viewMode === "guide") {
+      setViewMode("watch");
+    } else if (els.watchOsd.classList.contains("visible") && !player.needsAudioUnlock) {
+      els.watchOsd.classList.remove("visible");
+      clearTimeout(osdTimer);
+    }
+  } else if (e.key === "g" || e.key === "G") {
+    closeFolio();
+    setViewMode(viewMode === "guide" ? "watch" : "guide");
+  } else if (e.key === "i" || e.key === "I" || e.key === "f" || e.key === "F") {
+    toggleFolio();
+  } else if (e.key === " ") {
+    e.preventDefault();
+    player.toggle();
+    syncControlButtons();
+    if (viewMode === "watch") showOsdTemporarily();
+  }
 });
 
 // --- Initial Bootstrap ---
@@ -1341,7 +1554,7 @@ async function bootstrap(): Promise<void> {
       void tuneChannel(initial);
     }
 
-    // Hydrate the rest of the guide in the background
+    // Hydrate remaining schedules in the background
     void hydrateGuideSchedules(channels);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
