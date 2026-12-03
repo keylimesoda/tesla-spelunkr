@@ -93,6 +93,8 @@ class NativeAacAudio {
   private baseMediaSeconds: number | null = null;
   private baseContextTime = 0;
   private clockEpochs: Array<{ baseMediaSeconds: number; baseContextTime: number }> = [];
+  private smoothSpeakerCtx: number | null = null;
+  private smoothSpeakerWallMs = 0;
   private scheduledUntil = 0;
   private discardedAudioSeconds = 0;
   private scheduledAudioBatches = 0;
@@ -191,12 +193,14 @@ class NativeAacAudio {
   }
 
   resume(): void {
+    this.smoothSpeakerCtx = null;
     if (this.context && this.context.state !== "running") {
       void this.context.resume().catch(() => {});
     }
   }
 
   suspend(): void {
+    this.smoothSpeakerCtx = null;
     if (this.context && this.context.state === "running") {
       void this.context.suspend().catch(() => {});
     }
@@ -215,6 +219,7 @@ class NativeAacAudio {
     this.pendingAudio = null;
     this.baseMediaSeconds = null;
     this.clockEpochs = [];
+    this.smoothSpeakerCtx = null;
     this.scheduledUntil = this.context?.currentTime ?? 0;
   }
 
@@ -336,10 +341,28 @@ class NativeAacAudio {
   recommendedLeadMs(): number {
     const context = this.context;
     const clock = this.getSpeakerClock();
-    if (!context || !clock) return 250;
+    if (!context || !clock) return 260;
     const speakerContextNow = clock.contextTime + (performance.now() - clock.wallMs) / 1000;
     const latencySec = Math.max(0, Math.min(0.5, context.currentTime - speakerContextNow));
-    return Math.max(250, Math.min(600, Math.round(latencySec * 1000 + 120)));
+    return Math.max(240, Math.min(600, Math.round(latencySec * 1000 + 150)));
+  }
+
+  private getSmoothedSpeakerContextTime(nowMs: number): number | null {
+    const clock = this.getSpeakerClock();
+    if (!clock) return null;
+    const rawSpeakerCtx = clock.contextTime + (nowMs - clock.wallMs) / 1000;
+    if (this.smoothSpeakerCtx === null) {
+      this.smoothSpeakerCtx = rawSpeakerCtx;
+      this.smoothSpeakerWallMs = nowMs;
+      return rawSpeakerCtx;
+    }
+    const dtSec = Math.max(0, Math.min(0.25, (nowMs - this.smoothSpeakerWallMs) / 1000));
+    const predicted = this.smoothSpeakerCtx + dtSec;
+    const err = rawSpeakerCtx - predicted;
+    // Smooth out getOutputTimestamp() quantum jitter while snapping immediately on real clock jumps (>= 45ms)
+    this.smoothSpeakerCtx = Math.abs(err) >= 0.045 ? rawSpeakerCtx : predicted + err * 0.12;
+    this.smoothSpeakerWallMs = nowMs;
+    return this.smoothSpeakerCtx;
   }
 
   setMasterClock(mediaSeconds: number, wallMs: number): void {
@@ -354,6 +377,7 @@ class NativeAacAudio {
     this.baseMediaSeconds = mediaSeconds;
     this.baseContextTime = anchorContextTime;
     this.clockEpochs = [{ baseMediaSeconds: mediaSeconds, baseContextTime: anchorContextTime }];
+    this.smoothSpeakerCtx = null;
     this.scheduledUntil = Math.max(this.scheduledUntil, anchorContextTime);
 
     if (this.pendingAudio?.frames) this.flushAudioBatch();
@@ -461,7 +485,11 @@ class NativeAacAudio {
         this.baseContextTime = anchorContextTime;
         this.clockEpochs.push({ baseMediaSeconds: mediaSeconds, baseContextTime: anchorContextTime });
         if (this.clockEpochs.length > 4) this.clockEpochs.shift();
+        this.smoothSpeakerCtx = null;
         startAt = anchorContextTime;
+      } else if (this.scheduledUntil > earliest && Math.abs(startAt - this.scheduledUntil) < 0.012) {
+        // Snap sub-12ms rounding gaps to sample-accurate continuity without accumulating drift
+        startAt = this.scheduledUntil;
       }
 
       if (startAt < earliest) {
@@ -488,30 +516,36 @@ class NativeAacAudio {
     }
   }
 
+  /** Returns the exact media timestamp (in seconds) currently reaching the speakers. */
+  currentMediaSeconds(nowMs = performance.now()): number | null {
+    const context = this.context;
+    if (!context || !this.clockEpochs.length || context.state !== "running") {
+      return null;
+    }
+    const speakerCtx = this.getSmoothedSpeakerContextTime(nowMs);
+    if (speakerCtx === null) return null;
+
+    let activeEpoch = this.clockEpochs[0];
+    for (let i = this.clockEpochs.length - 1; i >= 0; i--) {
+      if (speakerCtx >= this.clockEpochs[i].baseContextTime - 0.5) {
+        activeEpoch = this.clockEpochs[i];
+        break;
+      }
+    }
+    return activeEpoch.baseMediaSeconds + (speakerCtx - activeEpoch.baseContextTime);
+  }
+
   targetWallMs(mediaSeconds: number): number | null {
     const context = this.context;
     if (!context || !this.clockEpochs.length || context.state !== "running" || !Number.isFinite(mediaSeconds)) {
       return null;
     }
-    const clock = this.getSpeakerClock();
-    if (!clock) return null;
     const now = performance.now();
-    const speakerContextNow = clock.contextTime + (now - clock.wallMs) / 1000;
-
-    let bestDeltaSec: number | null = null;
-    for (let i = this.clockEpochs.length - 1; i >= 0; i--) {
-      const ep = this.clockEpochs[i];
-      const targetCtx = ep.baseContextTime + (mediaSeconds - ep.baseMediaSeconds);
-      const deltaSec = targetCtx - speakerContextNow;
-      if (Math.abs(deltaSec) <= 4.0) {
-        return clock.wallMs + (targetCtx - clock.contextTime) * 1000;
-      }
-      if (bestDeltaSec === null || Math.abs(deltaSec) < Math.abs(bestDeltaSec)) {
-        bestDeltaSec = deltaSec;
-      }
-    }
-    if (bestDeltaSec !== null && Math.abs(bestDeltaSec) <= 10.0) {
-      return now + bestDeltaSec * 1000;
+    const curMedia = this.currentMediaSeconds(now);
+    if (curMedia === null) return null;
+    const deltaSec = mediaSeconds - curMedia;
+    if (Math.abs(deltaSec) <= 10.0) {
+      return now + deltaSec * 1000;
     }
     return null;
   }
@@ -971,6 +1005,7 @@ export class WasmMp4Player {
   private crtEnabled = true;
   private abortController: AbortController | null = null;
   private wakeDecode: (() => void) | null = null;
+  private wakeAudio: (() => void) | null = null;
   private onAudioStateChangeCb: ((suspended: boolean) => void) | null = null;
   private onAudioUnlockActive: (() => void) | null = null;
 
@@ -1046,6 +1081,7 @@ export class WasmMp4Player {
     this.isPaused = false;
     this.unlockAudio();
     this.audio?.resume();
+    this.wakeAudio?.();
     this.wakeDecode?.();
   }
 
@@ -1087,6 +1123,8 @@ export class WasmMp4Player {
     this.abortController = null;
     this.wakeDecode?.();
     this.wakeDecode = null;
+    this.wakeAudio?.();
+    this.wakeAudio = null;
     this.onAudioUnlockActive = null;
     this.audio?.stop();
     this.audio = null;
@@ -1171,11 +1209,12 @@ export class WasmMp4Player {
     const actualStartSec = videoIdx < videoTrack.count ? videoTrack.ptsSec[videoIdx] : targetStartSec;
     let audioIdx = audioTrack ? findAudioSampleAtOrAfter(audioTrack, Math.max(0, actualStartSec - 0.05)) : 0;
 
-    // Prefetch the initial 2 media blocks immediately for fast startup
+    // Prefetch the initial 3 media blocks (1.5 MiB) immediately for stall-free startup
     if (videoIdx < videoTrack.count) {
       const startByte = videoTrack.offsets[videoIdx];
       reader.prefetch(startByte);
       reader.prefetch(startByte + 512 * 1024);
+      reader.prefetch(startByte + 1024 * 1024);
     }
 
     const keySet = new Set<number>();
@@ -1189,7 +1228,7 @@ export class WasmMp4Player {
         : "Tuning stream…";
     emit({ phase: "seeking", backend: this.renderer.backend, message: seekLabel });
 
-    // --- Presentation + Closed-Loop 3-Zone PLL State (Phase 2) ---
+    // --- Direct Hardware Audio-Master-Clock Presentation State (Zero Rubber-Banding) ---
     let decodedFrames = 0;
     let presentedFrames = 0;
     let droppedFrames = 0;
@@ -1199,46 +1238,53 @@ export class WasmMp4Player {
     let lastPresentedMediaSec: number | null = null;
     let audioSyncedOnce = !this.isAudioSuspended;
     let estimatedFrameMs = 1000 / 29.97;
+    let vblankMsEma = 1000 / 60;
     let avDriftMs = 0;
     let avDriftEma = 0;
     let hasDriftSample = false;
-    let holdingForAudio = false;
     let resumeWaitStartedAt: number | null = null;
     let lastStatusAt = 0;
     let lastRafTimestamp: number | null = null;
-    let cadenceBudgetMs = 0;
     let renderMsEma = 0;
     let syncState: "waiting" | "armed" | "running" = "waiting";
     let videoStartWallMs: number | null = null;
     let syncWaitStartedAt: number | null = null;
+    let wallBaseMediaSec = actualStartSec;
+    let wallBaseWallMs = performance.now();
+    let pausedWallAt: number | null = null;
+    let pendingKeyframeJumpSec: number | null = null;
+    let lastKeyframeJumpAt = 0;
     let streamEof = false;
     let endedNotified = false;
 
-    const PLL_DEADBAND_MS = 25;
-    const PLL_HARD_THRESHOLD_MS = 250;
-    const PLL_SLEW_GAIN = 0.02;
-    const PLL_MAX_SLEW_MS = 1.5;
+    const VIDEO_QUEUE_TARGET = 24;
+    const AUDIO_BUFFER_TARGET_SEC = 2.2;
+    const KEYFRAME_SKIP_BEHIND_SEC = 1.4;
 
-    type QueuedVideoFrame = { frame: any; mediaSeconds: number | null };
+    type QueuedVideoFrame = { frame: any; mediaSeconds: number };
     const frameQueue: QueuedVideoFrame[] = [];
     const presentationTimes: number[] = [];
 
     // If AudioContext unlocks via user tap after video already began playing,
-    // clear stale suspended audio buffers and cleanly re-anchor to the live video frame.
+    // clear stale suspended audio buffers and cleanly re-anchor with hardware DSP lead time.
     this.onAudioUnlockActive = () => {
       if (generation !== this.generation || audioSyncedOnce) return;
       audioSyncedOnce = true;
       if (!audioTrack || !this.audio) return;
       if (syncState === "running" || syncState === "armed") {
         const anchorMedia = lastPresentedMediaSec ?? frameQueue[0]?.mediaSeconds ?? actualStartSec;
+        const leadMs = this.audio.recommendedLeadMs();
+        const anchorWallMs = performance.now() + leadMs;
         this.audio.clearScheduledSources();
         audioIdx = findAudioSampleAtOrAfter(audioTrack, Math.max(0, anchorMedia));
-        this.audio.setMasterClock(anchorMedia, performance.now() + 90);
+        this.audio.setMasterClock(anchorMedia, anchorWallMs);
+        wallBaseMediaSec = anchorMedia;
+        wallBaseWallMs = anchorWallMs;
         avDriftMs = 0;
         avDriftEma = 0;
         hasDriftSample = false;
-        holdingForAudio = false;
         resumeWaitStartedAt = null;
+        this.wakeAudio?.();
         this.wakeDecode?.();
       }
     };
@@ -1259,50 +1305,75 @@ export class WasmMp4Player {
       });
     };
 
+    const waitForAudioWork = (maxMs: number): Promise<void> => {
+      if (generation !== this.generation || signal.aborted) return Promise.resolve();
+      return new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (this.wakeAudio === done) this.wakeAudio = null;
+          resolve();
+        };
+        const timer = setTimeout(done, maxMs);
+        this.wakeAudio = done;
+      });
+    };
+
     const present = (timestamp: number): void => {
       if (generation !== this.generation) return;
 
       if (lastRafTimestamp === null) lastRafTimestamp = timestamp;
-      const rafDelta = Math.max(0, Math.min(100, timestamp - lastRafTimestamp));
+      const rafDelta = timestamp - lastRafTimestamp;
       lastRafTimestamp = timestamp;
+      if (rafDelta >= 4 && rafDelta <= 50) {
+        vblankMsEma = vblankMsEma * 0.9 + rafDelta * 0.1;
+      }
       const now = performance.now();
 
-      if (!this.isPaused && frameQueue.length && syncState === "waiting") {
+      // Track pause duration cleanly so silent/fallback wall-clock never leaps on resume
+      if (this.isPaused) {
+        if (pausedWallAt === null) pausedWallAt = now;
+        requestAnimationFrame(present);
+        return;
+      } else if (pausedWallAt !== null) {
+        wallBaseWallMs += now - pausedWallAt;
+        pausedWallAt = null;
+      }
+
+      if (frameQueue.length && syncState === "waiting") {
         if (syncWaitStartedAt === null) syncWaitStartedAt = now;
         const headMediaSeconds = frameQueue[0].mediaSeconds;
         const audioSuspended = !!this.audio?.isSuspended;
         const audioReady =
           !audioTrack ||
           audioSuspended ||
-          (headMediaSeconds !== null && this.audio?.readyForVideo(headMediaSeconds, 0.35));
+          this.audio?.readyForVideo(headMediaSeconds, 0.35);
         const timedOut = now - syncWaitStartedAt >= 3500;
 
         if (audioReady || timedOut) {
           const leadMs =
-            audioReady && audioTrack && !audioSuspended ? (this.audio?.recommendedLeadMs() ?? 250) : 50;
+            audioReady && audioTrack && !audioSuspended ? (this.audio?.recommendedLeadMs() ?? 260) : 50;
           videoStartWallMs = now + leadMs;
-          if (!audioSuspended && headMediaSeconds !== null) {
+          wallBaseMediaSec = headMediaSeconds;
+          wallBaseWallMs = videoStartWallMs;
+          if (!audioSuspended) {
             this.audio?.setMasterClock(headMediaSeconds, videoStartWallMs);
             audioSyncedOnce = true;
           }
           syncState = "armed";
-          cadenceBudgetMs = 0;
+          this.wakeAudio?.();
         }
       }
 
-      let justStarted = false;
-      if (!this.isPaused && syncState === "armed" && videoStartWallMs !== null) {
-        if (now + 2 >= videoStartWallMs) {
+      if (syncState === "armed" && videoStartWallMs !== null) {
+        if (now + vblankMsEma * 0.5 >= videoStartWallMs) {
           syncState = "running";
-          const overshootMs = Math.max(-2, Math.min(estimatedFrameMs, now - videoStartWallMs));
-          cadenceBudgetMs = estimatedFrameMs + overshootMs;
-          lastRafTimestamp = timestamp;
-          justStarted = true;
         }
       }
 
       const waitingForAudioResume =
-        !this.isPaused &&
         audioSyncedOnce &&
         syncState === "running" &&
         !!audioTrack &&
@@ -1315,158 +1386,112 @@ export class WasmMp4Player {
       }
       const audioResumeBlocked = waitingForAudioResume && now - (resumeWaitStartedAt ?? now) < 1500;
 
-      if (this.isPaused || audioResumeBlocked) {
-        cadenceBudgetMs = 0;
-        holdingForAudio = false;
-      } else if (syncState === "running" && !justStarted) {
-        cadenceBudgetMs = Math.min(cadenceBudgetMs + rafDelta, Math.max(estimatedFrameMs * 2, 40));
-      }
+      if (!audioResumeBlocked && syncState === "running") {
+        // Compute exact master media clock from hardware speaker output (or monotonic wall clock if silent)
+        const audioMasterSec =
+          audioTrack && this.audio?.hasMasterClock && this.audio.isClockRunning
+            ? this.audio.currentMediaSeconds(now)
+            : null;
+        let masterMediaSec: number;
+        if (audioMasterSec !== null && Number.isFinite(audioMasterSec)) {
+          masterMediaSec = audioMasterSec;
+          wallBaseMediaSec = audioMasterSec;
+          wallBaseWallMs = now;
+        } else {
+          masterMediaSec = wallBaseMediaSec + (now - wallBaseWallMs) / 1000;
+        }
 
-      // Zone 3 hard recovery (> 250 ms sustained drift)
-      if (!this.isPaused && !audioResumeBlocked && syncState === "running" && frameQueue.length) {
-        if (hasDriftSample && avDriftEma < -PLL_HARD_THRESHOLD_MS && frameQueue.length > 1) {
-          let droppedNow = 0;
-          while (frameQueue.length > 1) {
-            const headMedia = frameQueue[0].mediaSeconds;
-            const headTarget = headMedia !== null ? (this.audio?.targetWallMs(headMedia) ?? null) : null;
-            if (headTarget === null) break;
-            if (headTarget - now >= -estimatedFrameMs) break;
-            frameQueue.shift();
-            droppedFrames++;
-            droppedNow++;
-          }
-          if (droppedNow > 0) {
+        // Nearest-vblank scanout horizon: present a frame if its PTS falls before midpoint to next refresh
+        const targetMediaSec = masterMediaSec + (vblankMsEma * 0.5) / 1000;
+
+        if (frameQueue.length) {
+          const newest = frameQueue[frameQueue.length - 1];
+          // Severe cellular starvation recovery: if even the newest decoded frame is >1.4s behind audio,
+          // jump straight to the next H.264 IDR keyframe instead of decoding stale frames in slow motion.
+          if (
+            masterMediaSec - newest.mediaSeconds > KEYFRAME_SKIP_BEHIND_SEC &&
+            now - lastKeyframeJumpAt > 2500
+          ) {
+            pendingKeyframeJumpSec = masterMediaSec + 0.25;
+            lastKeyframeJumpAt = now;
             this.wakeDecode?.();
-            const headMedia = frameQueue[0].mediaSeconds;
-            const headTarget = headMedia !== null ? (this.audio?.targetWallMs(headMedia) ?? null) : null;
-            if (headTarget !== null) {
-              avDriftMs = headTarget - now;
-              avDriftEma = avDriftMs;
-            } else {
-              avDriftEma = 0;
+          }
+
+          if (frameQueue[0].mediaSeconds <= targetMediaSec) {
+            // Immediately discard any frames superseded by the hardware clock — zero drift buildup, zero rubber-banding
+            while (frameQueue.length > 1 && frameQueue[1].mediaSeconds <= targetMediaSec) {
+              frameQueue.shift();
+              droppedFrames++;
             }
-            cadenceBudgetMs = Math.max(cadenceBudgetMs, estimatedFrameMs);
-          }
-        }
 
-        if (holdingForAudio || (hasDriftSample && avDriftEma > PLL_HARD_THRESHOLD_MS)) {
-          const headMedia = frameQueue[0].mediaSeconds;
-          const headTarget = headMedia !== null ? (this.audio?.targetWallMs(headMedia) ?? null) : null;
-          if (headTarget === null) {
-            holdingForAudio = false;
-          } else {
-            const headDrift = headTarget - now;
-            if (headDrift > (holdingForAudio ? 10 : PLL_DEADBAND_MS)) {
-              holdingForAudio = true;
-              heldFrames++;
-              avDriftMs = headDrift;
-              cadenceBudgetMs = Math.min(cadenceBudgetMs, estimatedFrameMs);
-            } else {
-              holdingForAudio = false;
-              avDriftMs = headDrift;
-              avDriftEma = headDrift;
-              cadenceBudgetMs = Math.max(cadenceBudgetMs, estimatedFrameMs);
+            const queued = frameQueue.shift()!;
+            this.wakeDecode?.();
+
+            const renderStart = performance.now();
+            try {
+              this.renderer!.render(queued.frame);
+            } catch (err) {
+              emit({
+                phase: "error",
+                message: `Render error: ${err instanceof Error ? err.message : String(err)}`,
+              });
+              return;
             }
+            const renderMs = performance.now() - renderStart;
+            renderMsEma = renderMsEma ? renderMsEma * 0.9 + renderMs * 0.1 : renderMs;
+            presentedFrames++;
+            lastPresentedMediaSec = queued.mediaSeconds;
+
+            const presentedAt = performance.now();
+            presentationTimes.push(presentedAt);
+            while (presentationTimes.length > 2 && presentationTimes[0] < presentedAt - 5000) {
+              presentationTimes.shift();
+            }
+
+            const liveAudioNow =
+              audioTrack && this.audio?.hasMasterClock && this.audio.isClockRunning
+                ? this.audio.currentMediaSeconds(presentedAt)
+                : null;
+            if (liveAudioNow !== null) {
+              avDriftMs = (queued.mediaSeconds - liveAudioNow) * 1000;
+              avDriftEma = hasDriftSample ? avDriftEma * 0.8 + avDriftMs * 0.2 : avDriftMs;
+              hasDriftSample = true;
+            }
+
+            if (presentedFrames === 1 || presentedAt - lastStatusAt >= 1000) {
+              lastStatusAt = presentedAt;
+              const windowMs =
+                presentationTimes.length > 1
+                  ? presentationTimes[presentationTimes.length - 1] - presentationTimes[0]
+                  : 0;
+              const displayFps = windowMs > 0 ? ((presentationTimes.length - 1) * 1000) / windowMs : 0;
+              const decodeFps = decodeMs > 0 ? decodedFrames / (decodeMs / 1000) : 0;
+              const sourceFps = estimatedFrameMs > 0 ? 1000 / estimatedFrameMs : 0;
+              const a = this.audio?.audioStats;
+
+              emit({
+                phase: "playing",
+                backend: this.renderer?.backend,
+                width: queued.frame.width,
+                height: queued.frame.height,
+                displayFps,
+                sourceFps,
+                decodeFps,
+                renderMs: renderMsEma,
+                droppedFrames,
+                heldFrames,
+                avDriftMs,
+                avDriftEma,
+                audioAheadMs: a?.aheadMs ?? 0,
+                audioDiscardedMs: a?.discardedMs ?? 0,
+                cachedBlocks: reader.cachedBlockCount,
+                mediaSeconds: queued.mediaSeconds,
+                message: `${this.renderer?.backend ?? "GL"} · ${queued.frame.width}×${queued.frame.height} · ${displayFps.toFixed(1)} fps (dec ${decodeFps.toFixed(0)}) · render ${renderMsEma.toFixed(1)}ms · AV ${avDriftEma >= 0 ? "+" : ""}${avDriftEma.toFixed(0)}ms · drop ${droppedFrames} · buf ${reader.cachedBlockCount}×512K · ${this.audio?.status ?? "muted"}`,
+              });
+            }
+          } else if (frameQueue[0].mediaSeconds - masterMediaSec > 0.25) {
+            heldFrames++;
           }
-        }
-      }
-
-      if (
-        !this.isPaused &&
-        !audioResumeBlocked &&
-        !holdingForAudio &&
-        syncState === "running" &&
-        frameQueue.length &&
-        cadenceBudgetMs + 0.5 >= estimatedFrameMs
-      ) {
-        const queued = frameQueue.shift()!;
-        this.wakeDecode?.();
-
-        let frameDurationMs = estimatedFrameMs;
-        const next = frameQueue[0];
-        if (
-          queued.mediaSeconds !== null &&
-          next &&
-          next.mediaSeconds !== null &&
-          Number.isFinite(queued.mediaSeconds) &&
-          Number.isFinite(next.mediaSeconds)
-        ) {
-          const ptsDeltaMs = (next.mediaSeconds - queued.mediaSeconds) * 1000;
-          if (ptsDeltaMs >= 4 && ptsDeltaMs <= 250) frameDurationMs = ptsDeltaMs;
-        }
-
-        let pllSlewMs = 0;
-        if (hasDriftSample && Math.abs(avDriftEma) > PLL_DEADBAND_MS) {
-          const maxSlew = Math.min(PLL_MAX_SLEW_MS, frameDurationMs * 0.05);
-          pllSlewMs = Math.max(-maxSlew, Math.min(maxSlew, avDriftEma * PLL_SLEW_GAIN));
-        }
-
-        const effectiveFrameMs = Math.max(4, frameDurationMs + pllSlewMs);
-        const minRemainder = -Math.max(estimatedFrameMs, effectiveFrameMs);
-        cadenceBudgetMs = Math.max(minRemainder, cadenceBudgetMs - effectiveFrameMs);
-
-        const renderStart = performance.now();
-        try {
-          this.renderer!.render(queued.frame);
-        } catch (err) {
-          emit({
-            phase: "error",
-            message: `Render error: ${err instanceof Error ? err.message : String(err)}`,
-          });
-          return;
-        }
-        const renderMs = performance.now() - renderStart;
-        renderMsEma = renderMsEma ? renderMsEma * 0.9 + renderMs * 0.1 : renderMs;
-        presentedFrames++;
-        if (queued.mediaSeconds !== null) {
-          lastPresentedMediaSec = queued.mediaSeconds;
-        }
-
-        const presentedAt = performance.now();
-        presentationTimes.push(presentedAt);
-        while (presentationTimes.length > 2 && presentationTimes[0] < presentedAt - 5000) {
-          presentationTimes.shift();
-        }
-
-        if (queued.mediaSeconds !== null && this.audio?.hasMasterClock) {
-          const target = this.audio.targetWallMs(queued.mediaSeconds);
-          if (target !== null) {
-            avDriftMs = target - presentedAt;
-            avDriftEma = hasDriftSample ? avDriftEma * 0.95 + avDriftMs * 0.05 : avDriftMs;
-            hasDriftSample = true;
-          }
-        }
-
-        if (presentedFrames === 1 || presentedAt - lastStatusAt >= 1000) {
-          lastStatusAt = presentedAt;
-          const windowMs =
-            presentationTimes.length > 1
-              ? presentationTimes[presentationTimes.length - 1] - presentationTimes[0]
-              : 0;
-          const displayFps = windowMs > 0 ? ((presentationTimes.length - 1) * 1000) / windowMs : 0;
-          const decodeFps = decodeMs > 0 ? decodedFrames / (decodeMs / 1000) : 0;
-          const sourceFps = estimatedFrameMs > 0 ? 1000 / estimatedFrameMs : 0;
-          const a = this.audio?.audioStats;
-
-          emit({
-            phase: "playing",
-            backend: this.renderer?.backend,
-            width: queued.frame.width,
-            height: queued.frame.height,
-            displayFps,
-            sourceFps,
-            decodeFps,
-            renderMs: renderMsEma,
-            droppedFrames,
-            heldFrames,
-            avDriftMs,
-            avDriftEma,
-            audioAheadMs: a?.aheadMs ?? 0,
-            audioDiscardedMs: a?.discardedMs ?? 0,
-            cachedBlocks: reader.cachedBlockCount,
-            mediaSeconds: queued.mediaSeconds ?? undefined,
-            message: `${this.renderer?.backend ?? "GL"} · ${queued.frame.width}×${queued.frame.height} · ${displayFps.toFixed(1)} fps (dec ${decodeFps.toFixed(0)}) · render ${renderMsEma.toFixed(1)}ms · AV ${avDriftEma >= 0 ? "+" : ""}${avDriftEma.toFixed(0)}ms · drop ${droppedFrames} · buf ${reader.cachedBlockCount}×512K · ${this.audio?.status ?? "muted"}`,
-          });
         }
       }
 
@@ -1481,7 +1506,54 @@ export class WasmMp4Player {
     };
     requestAnimationFrame(present);
 
-    // --- Main Decode & Audio Feed Loop ---
+    // --- Independent Concurrent Audio Feed Pump (Never Starves Behind Heavy H.264 WASM Decodes) ---
+    const audioPump = async (): Promise<void> => {
+      if (!audioTrack || !this.audio) return;
+      while (generation === this.generation && !signal.aborted && audioIdx < audioTrack.count) {
+        if (this.isPaused || this.audio.isSuspended) {
+          await waitForAudioWork(120);
+          continue;
+        }
+        const audioAhead = this.audio.bufferedAheadSeconds;
+        const needsPreroll =
+          syncState === "waiting" &&
+          !this.audio.readyForVideo(actualStartSec, 0.5) &&
+          this.audio.decoderQueueSize < 32;
+        const needsMoreAudio =
+          needsPreroll ||
+          (syncState !== "waiting" &&
+            audioAhead < AUDIO_BUFFER_TARGET_SEC &&
+            this.audio.decoderQueueSize < 32);
+
+        if (!needsMoreAudio) {
+          await waitForAudioWork(60);
+          continue;
+        }
+
+        let fed = 0;
+        while (fed < 24 && audioIdx < audioTrack.count && generation === this.generation && !signal.aborted) {
+          if (this.isPaused || this.audio.isSuspended) break;
+          const expectedAudioIdx = audioIdx;
+          const off = audioTrack.offsets[expectedAudioIdx];
+          const sz = audioTrack.sizes[expectedAudioIdx];
+          const pts = audioTrack.ptsSec[expectedAudioIdx];
+          const nextPts =
+            expectedAudioIdx + 1 < audioTrack.count
+              ? audioTrack.ptsSec[expectedAudioIdx + 1]
+              : pts + 1024 / audioTrack.sampleRate;
+          const raw = await reader.read(off, sz);
+          if (generation !== this.generation || signal.aborted) break;
+          // If audioIdx was re-anchored by unlock while awaiting network, discard stale sample
+          if (audioIdx !== expectedAudioIdx) break;
+          this.audio.decodeSample(raw, pts, Math.max(0.001, nextPts - pts));
+          audioIdx++;
+          fed++;
+        }
+      }
+    };
+    void audioPump().catch(() => {});
+
+    // --- Main H.264 WASM Video Decode Loop ---
     const enqueueDecoded = (frames: any[]): void => {
       decodedFrames += frames.length;
       for (const decoded of frames) {
@@ -1489,7 +1561,7 @@ export class WasmMp4Player {
         const ptsTicks = frameTimestamp(libav, decoded);
         const tbNum = decoded.time_base_num || 1;
         const tbDen = decoded.time_base_den || TIMEBASE_DEN;
-        const mediaSeconds = ptsTicks !== null && tbDen ? (ptsTicks * tbNum) / tbDen : null;
+        let mediaSeconds = ptsTicks !== null && tbDen ? (ptsTicks * tbNum) / tbDen : null;
 
         if (mediaSeconds !== null && Number.isFinite(mediaSeconds)) {
           if (lastMediaSeconds !== null) {
@@ -1498,6 +1570,9 @@ export class WasmMp4Player {
               estimatedFrameMs = estimatedFrameMs * 0.85 + deltaMs * 0.15;
             }
           }
+          lastMediaSeconds = mediaSeconds;
+        } else {
+          mediaSeconds = (lastMediaSeconds ?? actualStartSec) + estimatedFrameMs / 1000;
           lastMediaSeconds = mediaSeconds;
         }
         frameQueue.push({ frame: decoded, mediaSeconds });
@@ -1513,37 +1588,26 @@ export class WasmMp4Player {
       }
       if (generation !== this.generation || signal.aborted) break;
 
-      let didWork = false;
-
-      // 1. Keep WebCodecs AAC fed (~1.0s ahead of current playback or preroll)
-      if (audioTrack && this.audio && !this.audio.isSuspended && audioIdx < audioTrack.count) {
-        const audioAhead = this.audio.bufferedAheadSeconds;
-        const needsPreroll =
-          syncState === "waiting" &&
-          !this.audio.readyForVideo(actualStartSec, 0.5) &&
-          this.audio.decoderQueueSize < 32;
-        const needsMoreAudio =
-          needsPreroll || (syncState !== "waiting" && audioAhead < 1.0 && this.audio.decoderQueueSize < 24);
-
-        if (needsMoreAudio) {
-          let fed = 0;
-          while (fed < 16 && audioIdx < audioTrack.count && generation === this.generation && !signal.aborted) {
-            const off = audioTrack.offsets[audioIdx];
-            const sz = audioTrack.sizes[audioIdx];
-            const pts = audioTrack.ptsSec[audioIdx];
-            const nextPts = audioIdx + 1 < audioTrack.count ? audioTrack.ptsSec[audioIdx + 1] : pts + 1024 / audioTrack.sampleRate;
-            const raw = await reader.read(off, sz);
-            if (generation !== this.generation || signal.aborted) break;
-            this.audio.decodeSample(raw, pts, Math.max(0.001, nextPts - pts));
-            audioIdx++;
-            fed++;
-          }
-          didWork = true;
+      // Handle severe cellular starvation keyframe leap cleanly
+      if (pendingKeyframeJumpSec !== null) {
+        const jumpSec = pendingKeyframeJumpSec;
+        pendingKeyframeJumpSec = null;
+        const targetKeyIdx = findKeyframeAtOrBefore(videoTrack, jumpSec);
+        if (targetKeyIdx > videoIdx && targetKeyIdx < videoTrack.count) {
+          droppedFrames += frameQueue.length;
+          frameQueue.length = 0;
+          videoIdx = targetKeyIdx;
+          sentFirstVideoPacket = false; // Re-inject SPS/PPS cleanly on the IDR keyframe
+          lastMediaSeconds = null;
+          reader.prefetch(videoTrack.offsets[videoIdx]);
+          reader.prefetch(videoTrack.offsets[videoIdx] + 512 * 1024);
         }
       }
 
-      // 2. Decode H.264 video in small 3-packet batches
-      if (videoIdx < videoTrack.count && frameQueue.length < 10) {
+      let didWork = false;
+
+      // Decode H.264 video in small 3-packet batches up to 24 frames (~0.8s cushion)
+      if (videoIdx < videoTrack.count && frameQueue.length < VIDEO_QUEUE_TARGET) {
         const batch: any[] = [];
 
         for (let b = 0; b < 3 && videoIdx < videoTrack.count; b++) {
@@ -1589,7 +1653,7 @@ export class WasmMp4Player {
         }
       }
 
-      // 3. Flush decoder at EOF
+      // Flush decoder at EOF
       if (videoIdx >= videoTrack.count) {
         if (!flushedDecoder) {
           flushedDecoder = true;
@@ -1608,7 +1672,7 @@ export class WasmMp4Player {
       }
 
       if (!didWork) {
-        await waitForWork(40);
+        await waitForWork(25);
       }
     }
   }

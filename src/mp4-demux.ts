@@ -720,7 +720,7 @@ export async function loadMp4Index(
  */
 export class RangeChunkReader {
   private readonly blockSize = 512 * 1024;
-  private readonly maxCachedBlocks = 8;
+  private readonly maxCachedBlocks = 16;
   private cache = new Map<number, Uint8Array>();
   private inflight = new Map<number, Promise<Uint8Array>>();
 
@@ -814,12 +814,10 @@ export class RangeChunkReader {
     const firstBlock = this.blockIndex(offset);
     const lastBlock = this.blockIndex(clampedEnd - 1);
 
-    // Proactively prefetch the next 2 blocks so slow Internet Archive nodes don't stall playback
-    const offsetInBlock = offset - firstBlock * this.blockSize;
-    if (offsetInBlock > this.blockSize * 0.2) {
-      this.prefetch((lastBlock + 1) * this.blockSize);
-      this.prefetch((lastBlock + 2) * this.blockSize);
-    }
+    // Proactively prefetch the next 3 blocks (1.5 MiB) so cellular/Internet Archive latency never starves playback
+    this.prefetch((lastBlock + 1) * this.blockSize);
+    this.prefetch((lastBlock + 2) * this.blockSize);
+    this.prefetch((lastBlock + 3) * this.blockSize);
 
     if (firstBlock === lastBlock) {
       const block = await this.getBlock(firstBlock);
