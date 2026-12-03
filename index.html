@@ -3,43 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a3f6b" />
-  <meta name="description" content="ArchiveTV — 24/7 synchronized retro TV guide streaming archival video on a WASM H.264 + WebGL2 engine." />
+  <meta name="theme-color" content="#083257" />
+  <meta name="description" content="ArchiveTV — Tesla-native 24/7 retro TV guide streaming archival video on a WASM H.264 + WebGL2 engine." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <title>ArchiveTV · Guide</title>
+  <title>ArchiveTV</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
-<body class="mode-guide">
+<body class="mode-watch">
   <div id="app">
-    <!-- Top Guide Header -->
+    <!-- Guide Mode Top Navigation Bar (hidden in Cinema Watch Mode) -->
     <header id="guide-header">
+      <button id="btn-header-watch" class="hdr-watch-btn" aria-label="Return to full screen video">
+        <span aria-hidden="true">◀</span> WATCH
+      </button>
+
       <div id="brand">
         <span id="brand-mark">ARCHIVE<span class="brand-accent">TV</span></span>
         <span id="brand-tag">guide</span>
       </div>
 
       <nav id="category-tabs" aria-label="Channel categories">
-        <button class="cat-btn active" data-cat="all">ALL</button>
-        <button class="cat-btn" data-cat="favs">★ FAVS</button>
-        <button class="cat-btn" data-cat="rewind">REWIND</button>
-        <button class="cat-btn" data-cat="tv-series">TV SERIES</button>
-        <button class="cat-btn" data-cat="film">MOVIES</button>
-        <button class="cat-btn" data-cat="archive">ARCHIVE</button>
+        <button class="cat-btn active" data-cat="all">All</button>
+        <button class="cat-btn" data-cat="favs">★ Favorites</button>
+        <button class="cat-btn" data-cat="rewind">Rewind</button>
+        <button class="cat-btn" data-cat="tv-series">TV Series</button>
+        <button class="cat-btn" data-cat="film">Movies</button>
+        <button class="cat-btn" data-cat="archive">Archive</button>
       </nav>
 
-      <div id="channel-back-bar" aria-label="Channel navigation">
-        <button id="btn-channel-back-guide" class="ch-back-btn" aria-label="Back to TV Guide">← GUIDE</button>
-        <span id="ch-bar-title">CHANNEL</span>
-        <span id="ch-bar-cat"></span>
-      </div>
-
       <div id="header-right">
-        <span id="live-clock" aria-label="Current time">--:--:--</span>
-        <button id="settings-btn" class="hdr-btn" aria-label="Settings" title="Settings">
+        <span id="live-clock" aria-label="Current time">--:--</span>
+        <button id="settings-btn" class="hdr-icon-btn" aria-label="Settings" title="Settings">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" />
             <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -48,45 +46,47 @@
       </div>
     </header>
 
-    <!-- Main Workspace: 3-State UX (Guide · Channel · Watch) sharing one live WebGL2 canvas -->
+    <!-- Main Workspace: Video-First Cinema Watch <-> Adaptive Ocean & Amber Satellite Guide -->
     <div id="workspace">
       <section id="stage-deck">
         <div id="tv-shell" role="region" aria-label="Live broadcast screen">
           <canvas id="stage-canvas"></canvas>
 
-          <!-- Container-scaled Station Break / Up Next Interstitial Overlay -->
+          <!-- Container-scaled Station Break / Up Next Interstitial -->
           <div id="bump-overlay" hidden>
             <div id="bump-badge">STATION BREAK</div>
             <div id="bump-text"></div>
             <div id="bump-sub"></div>
           </div>
 
-          <!-- Container-scaled Tuning / Error Status Overlay -->
+          <!-- Container-scaled Tuning / Loading Overlay -->
           <div id="tune-overlay" hidden>
             <div id="tune-spinner" aria-hidden="true"></div>
             <div id="tune-channel"></div>
             <div id="tune-msg">Tuning…</div>
           </div>
 
-          <!-- Classic Cable Box Channel Zap Flash (Watch Mode) -->
+          <!-- Sleek Frosted Channel-Zap Toast (Watch Mode when dock is hidden) -->
           <div id="zap-osd" hidden>
-            <span id="zap-num">CH --</span>
-            <span id="zap-name"></span>
+            <span id="zap-num">01</span>
+            <div class="zap-meta">
+              <span id="zap-name">ARCHIVE</span>
+              <span id="zap-show"></span>
+            </div>
           </div>
 
-          <!-- Watch Mode Auto-Hiding Tesla Touch OSD (driver-side left priority) -->
+          <!-- Watch Mode Frosted-Glass Cinema HUD (Driver-Left Priority) -->
           <div id="watch-osd" class="visible">
             <div id="osd-top">
-              <button id="osd-guide" class="osd-back-btn" aria-label="Exit full screen to TV Guide">← GUIDE</button>
-              <button id="osd-channel" class="osd-sec-btn" aria-label="Channel details and schedule">CHANNEL</button>
-              <div id="osd-channel-pill">
+              <button id="osd-channel-pill" class="osd-ch-btn" aria-label="Show channel schedule">
                 <span id="osd-dial">--</span>
                 <span id="osd-ch-name">ARCHIVETV</span>
-              </div>
+              </button>
               <div id="osd-show-info">
-                <div id="osd-title">Select a channel</div>
+                <div id="osd-title">Tuning broadcast…</div>
                 <div id="osd-meta-row">
-                  <span id="osd-meta">LIVE BROADCAST</span>
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <span id="osd-meta">LIVE</span>
                   <div id="osd-progress-track"><div id="osd-progress-fill"></div></div>
                 </div>
                 <div id="osd-hud" hidden></div>
@@ -95,34 +95,43 @@
             </div>
 
             <div id="osd-bottom">
-              <div class="osd-group">
-                <button id="osd-ch-down" class="osd-btn osd-surf" aria-label="Previous channel">◀ CH −</button>
-                <button id="osd-ch-up" class="osd-btn osd-surf" aria-label="Next channel">CH + ▶</button>
+              <div class="osd-group osd-driver-group">
+                <button id="osd-guide" class="osd-btn osd-cta" aria-label="Open TV Guide">☰ GUIDE</button>
+                <div class="osd-rocker" role="group" aria-label="Channel surfing">
+                  <button id="osd-ch-down" class="osd-btn osd-rocker-btn" aria-label="Previous channel">◀ CH</button>
+                  <button id="osd-ch-up" class="osd-btn osd-rocker-btn" aria-label="Next channel">CH ▶</button>
+                </div>
                 <button id="osd-mute" class="osd-btn">🔊 SOUND</button>
                 <button id="osd-play" class="osd-btn">PAUSE</button>
               </div>
 
-              <div class="osd-group">
-                <button id="osd-crt" class="osd-btn active">CRT</button>
-                <button id="osd-aspect" class="osd-btn">FIT</button>
-                <button id="osd-hud-btn" class="osd-btn">HUD</button>
-                <button id="osd-fullscreen" class="osd-btn">⛶ FULL</button>
+              <div class="osd-group osd-util-group">
+                <button id="osd-upnext" class="osd-btn osd-ocean-btn" aria-label="Open Up Next schedule">UP NEXT</button>
+                <button id="osd-crt" class="osd-btn active" title="CRT Scanlines">CRT</button>
+                <button id="osd-aspect" class="osd-btn" title="Aspect Ratio">FIT</button>
+                <button id="osd-settings" class="osd-btn osd-icon-only" aria-label="Settings" title="Settings">
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2" />
+                    <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                  </svg>
+                </button>
+                <button id="osd-fullscreen" class="osd-btn" aria-label="Browser Fullscreen">⛶</button>
               </div>
             </div>
           </div>
 
-          <!-- Subtle corner expand hint in Guide & Channel preview -->
+          <!-- Subtle Expand Pill in Guide PIP -->
           <button id="preview-expand-hint" aria-label="Watch full screen" title="Watch full screen">⤢</button>
         </div>
 
-        <!-- Broadcast Info & Controls Panel (Compact on short Tesla screens, rich on taller screens & Channel Mode) -->
+        <!-- Guide Mode Sleek "Now Playing" Deck beside Live PIP -->
         <aside id="now-panel" aria-label="Now playing">
           <div id="now-header">
             <span id="now-dial">--</span>
             <h1 id="now-ch-name">LOADING LINEUP…</h1>
             <button id="now-fav" class="fav-star" aria-label="Toggle favorite" title="Favorite channel">☆</button>
-            <div class="now-kicker">
-              <span class="on-air-dot" aria-hidden="true"></span>
+            <div class="now-live-pill">
+              <span class="live-dot" aria-hidden="true"></span>
               <span id="now-kind-label">LIVE</span>
               <span id="now-remaining"></span>
             </div>
@@ -131,49 +140,44 @@
           <p id="now-ch-desc" class="now-desc"></p>
 
           <div id="now-program">
-            <div class="now-section-label">NOW PLAYING</div>
-            <div id="now-prog-row">
-              <div id="now-title-wrap">
-                <span id="now-title">—</span>
-                <span id="now-year"></span>
-              </div>
-              <div id="now-next-inline" hidden>
-                <span class="upcoming-label">NEXT</span>
-                <span id="now-next-text"></span>
-              </div>
+            <div id="now-title-row">
+              <span id="now-title">—</span>
+              <span id="now-year"></span>
             </div>
             <div id="now-progress-row">
               <span id="now-elapsed">0:00</span>
               <div id="now-progress-bar"><div id="now-progress-fill"></div></div>
               <span id="now-duration">0:00</span>
             </div>
+            <div id="now-next-line" hidden>
+              <span class="next-pill">NEXT</span>
+              <span id="now-next-time"></span>
+              <span id="now-next-title"></span>
+            </div>
             <div id="now-telemetry" hidden></div>
           </div>
 
-          <div id="now-upnext-block" hidden>
-            <div class="upnext-head">UP NEXT</div>
-            <ul id="now-upnext-list"></ul>
-          </div>
-
           <div id="now-actions">
-            <button id="btn-watch-full" class="act-btn act-watch">▶ WATCH</button>
-            <button id="btn-view-channel" class="act-btn act-channel">VIEW CHANNEL</button>
-            <button id="btn-ch-down" class="act-btn">CH −</button>
-            <button id="btn-ch-up" class="act-btn">CH +</button>
+            <button id="btn-watch-full" class="act-btn act-primary">▶ WATCH</button>
+            <button id="btn-upnext" class="act-btn act-secondary">UP NEXT</button>
+            <div class="act-rocker" role="group" aria-label="Channel surfing">
+              <button id="btn-ch-down" class="act-btn act-rocker-btn" aria-label="Previous channel">◀ CH</button>
+              <button id="btn-ch-up" class="act-btn act-rocker-btn" aria-label="Next channel">CH ▶</button>
+            </div>
             <button id="btn-mute" class="act-btn">🔊 SOUND</button>
             <button id="btn-crt" class="act-btn active">CRT</button>
           </div>
         </aside>
       </section>
 
-      <!-- Full-Width Prevue-Style Cable EPG Timeline Guide (Guide Mode) -->
+      <!-- Adaptive 90-Min (Tesla) / 2-Hr (Desktop) Ocean & Amber EPG Grid -->
       <main id="guide-grid-wrap">
         <div id="guide-col-head">
           <div class="col-ch-head">
-            <div class="tl-nav" role="group" aria-label="Guide timeline navigation">
-              <button id="tl-prev" class="tl-nav-btn" aria-label="Earlier" title="Earlier (30m)">◀</button>
-              <button id="tl-now" class="tl-nav-btn tl-now-btn" aria-label="Jump to now" title="Jump to Now">NOW</button>
-              <button id="tl-next" class="tl-nav-btn" aria-label="Later" title="Later (30m)">▶</button>
+            <div class="tl-nav" role="group" aria-label="Timeline navigation">
+              <button id="tl-prev" class="tl-nav-btn" aria-label="Earlier 30 minutes" title="Earlier (30m)">◀</button>
+              <button id="tl-now" class="tl-nav-btn tl-now-btn" aria-label="Jump to now">NOW</button>
+              <button id="tl-next" class="tl-nav-btn" aria-label="Later 30 minutes" title="Later (30m)">▶</button>
             </div>
             <span id="guide-ch-count"></span>
           </div>
@@ -182,29 +186,52 @@
         <div id="guide-status" hidden>Loading broadcast lineup…</div>
         <ol id="guide-list" aria-label="Channel guide"></ol>
       </main>
-
-      <!-- Full-Width Multi-Hour Channel Schedule (Channel Mode) -->
-      <section id="channel-schedule-wrap" aria-label="Channel schedule">
-        <div id="channel-schedule-head">
-          <span id="ch-sched-heading">COMING UP</span>
-          <span id="ch-sched-sub">LIVE + NEXT 12 PROGRAMS</span>
-        </div>
-        <ol id="channel-schedule-list" aria-label="Upcoming programs"></ol>
-      </section>
     </div>
   </div>
+
+  <!-- Frosted Slide-Over "Up Next" Channel Schedule Drawer (works over both Watch & Guide) -->
+  <div id="drawer-backdrop" hidden></div>
+  <aside id="upnext-drawer" aria-label="Channel details and upcoming schedule" aria-hidden="true">
+    <div class="drawer-head">
+      <span id="drawer-dial">--</span>
+      <div class="drawer-ch-meta">
+        <h2 id="drawer-ch-name">CHANNEL</h2>
+        <span id="drawer-ch-cat"></span>
+      </div>
+      <button id="drawer-fav" class="fav-star" aria-label="Toggle favorite">☆</button>
+      <button id="drawer-close" class="drawer-close-btn" aria-label="Close schedule">✕</button>
+    </div>
+
+    <p id="drawer-desc"></p>
+
+    <div class="drawer-section-head">
+      <span>ON NOW &amp; UP NEXT</span>
+      <span id="drawer-sub">12 UPCOMING</span>
+    </div>
+
+    <ol id="drawer-schedule-list" aria-label="Channel upcoming schedule"></ol>
+
+    <div class="drawer-foot">
+      <button id="drawer-ch-prev" class="act-btn">◀ PREV CH</button>
+      <button id="drawer-ch-next" class="act-btn">NEXT CH ▶</button>
+      <button id="drawer-watch-btn" class="act-btn act-primary">▶ WATCH FULL</button>
+    </div>
+  </aside>
 
   <!-- Settings Sheet -->
   <div id="settings-sheet" hidden>
     <div id="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <h2 id="settings-title">ARCHIVETV · SETTINGS</h2>
+      <div class="settings-head">
+        <h2 id="settings-title">ArchiveTV Settings</h2>
+        <button id="btn-settings-x" class="drawer-close-btn" aria-label="Close settings">✕</button>
+      </div>
 
       <div class="setting-row">
-        <span class="setting-label">Aspect Ratio</span>
+        <span class="setting-label">Video Framing</span>
         <div id="set-aspect-group" class="segmented-row" role="group" aria-label="Aspect ratio">
-          <button type="button" class="seg-btn" data-aspect="fit">FIT</button>
-          <button type="button" class="seg-btn" data-aspect="4:3">4:3 CRT</button>
-          <button type="button" class="seg-btn" data-aspect="fill">FILL</button>
+          <button type="button" class="seg-btn" data-aspect="fit">Fit (Original)</button>
+          <button type="button" class="seg-btn" data-aspect="4:3">4:3 Classic</button>
+          <button type="button" class="seg-btn" data-aspect="fill">Fill Screen</button>
         </div>
       </div>
 
@@ -215,16 +242,16 @@
         </label>
         <label class="toggle-chip">
           <input type="checkbox" id="set-hud" />
-          <span>WASM / PLL Telemetry HUD</span>
+          <span>Stream Telemetry HUD</span>
         </label>
       </div>
 
       <p class="credits">
-        <strong>ArchiveTV</strong> — synchronized 24/7 retro TV guide streaming archival video from the <strong>Internet Archive</strong>, decoded directly via WebAssembly H.264 → WebGL2.
+        <strong>ArchiveTV</strong> — Tesla-native 24/7 retro TV player streaming archival video from the <strong>Internet Archive</strong>, decoded directly via WebAssembly H.264 → WebGL2.
       </p>
 
       <div id="settings-actions">
-        <button id="btn-settings-close" class="act-btn act-watch">DONE</button>
+        <button id="btn-settings-close" class="act-btn act-primary">Done</button>
       </div>
     </div>
   </div>
