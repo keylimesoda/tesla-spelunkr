@@ -3,23 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#101d5c" />
-  <meta name="description" content="Unofficial Tesla browser client for Spelunkr.tv — 24/7 synchronized retro cable TV from the Internet Archive on a WASM H.264 + WebGL2 engine." />
+  <meta name="theme-color" content="#0a3f6b" />
+  <meta name="description" content="ArchiveTV — 24/7 synchronized retro TV guide streaming archival video on a WASM H.264 + WebGL2 engine." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <title>SPELUNKR · Tesla Retro Cable</title>
+  <title>ArchiveTV · Guide</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Saira+Extra+Condensed:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body class="mode-guide">
   <div id="app">
-    <!-- Top Cable Guide Header -->
+    <!-- Top Guide Header -->
     <header id="guide-header">
       <div id="brand">
-        <span id="brand-mark">SPELUNKR</span>
-        <span id="brand-tag">TV GUIDE</span>
+        <span id="brand-mark">ARCHIVE<span class="brand-accent">TV</span></span>
+        <span id="brand-tag">guide</span>
       </div>
 
       <nav id="category-tabs" aria-label="Channel categories">
@@ -81,7 +81,7 @@
               <button id="osd-channel" class="osd-sec-btn" aria-label="Channel details and schedule">CHANNEL</button>
               <div id="osd-channel-pill">
                 <span id="osd-dial">--</span>
-                <span id="osd-ch-name">SPELUNKR</span>
+                <span id="osd-ch-name">ARCHIVETV</span>
               </div>
               <div id="osd-show-info">
                 <div id="osd-title">Select a channel</div>
@@ -179,7 +179,7 @@
           </div>
           <div id="guide-time-ruler" aria-label="Schedule timeline"></div>
         </div>
-        <div id="guide-status" hidden>Loading Spelunkr broadcast lineup…</div>
+        <div id="guide-status" hidden>Loading broadcast lineup…</div>
         <ol id="guide-list" aria-label="Channel guide"></ol>
       </main>
 
@@ -197,7 +197,7 @@
   <!-- Settings Sheet -->
   <div id="settings-sheet" hidden>
     <div id="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <h2 id="settings-title">SPELUNKR · SETTINGS</h2>
+      <h2 id="settings-title">ARCHIVETV · SETTINGS</h2>
 
       <div class="setting-row">
         <span class="setting-label">Aspect Ratio</span>
@@ -220,7 +220,7 @@
       </div>
 
       <p class="credits">
-        Unofficial Tesla browser client for <strong>spelunkr.tv</strong>. Synchronized 24/7 broadcast schedules by Spelunkr; archival video hosted by the <strong>Internet Archive</strong>. Decoded directly via WebAssembly H.264 → WebGL2.
+        <strong>ArchiveTV</strong> — synchronized 24/7 retro TV guide streaming archival video from the <strong>Internet Archive</strong>, decoded directly via WebAssembly H.264 → WebGL2.
       </p>
 
       <div id="settings-actions">

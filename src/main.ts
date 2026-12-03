@@ -403,7 +403,7 @@ function updateBumpOverlay(airing: Airing, ch: SpelunkrChannel): void {
     els.bumpText.textContent = airing.currentSlide || airing.slides[0] || ch.name;
     els.bumpSub.textContent = airing.audio?.title
       ? `♪ ${airing.audio.title}${airing.audio.artist ? ` — ${airing.audio.artist}` : ""}`
-      : `SPELUNKR.TV · ${formatRemaining(airing.remaining)}`;
+      : `ARCHIVETV · ${formatRemaining(airing.remaining)}`;
   } else {
     els.bumpOverlay.hidden = true;
   }
@@ -1217,7 +1217,7 @@ async function bootstrap(): Promise<void> {
   syncControlButtons();
 
   els.guideStatus.hidden = false;
-  els.guideStatus.textContent = "Loading Spelunkr broadcast lineup…";
+  els.guideStatus.textContent = "Loading broadcast lineup…";
 
   try {
     const catalog = await client.loadCatalog();
@@ -1235,7 +1235,7 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     els.guideStatus.hidden = false;
-    els.guideStatus.textContent = `Could not load Spelunkr lineup: ${msg}`;
+    els.guideStatus.textContent = `Could not load broadcast lineup: ${msg}`;
     els.tuneOverlay.hidden = false;
     els.tuneChannel.textContent = "SIGNAL LOST";
     els.tuneMsg.textContent = msg;
