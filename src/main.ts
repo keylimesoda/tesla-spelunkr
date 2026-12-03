@@ -552,12 +552,40 @@ type GuideRowRefs = {
   li: HTMLLIElement;
   timeline: HTMLDivElement;
   blocksLayer: HTMLDivElement;
+  nameClip: HTMLSpanElement;
+  nameText: HTMLSpanElement;
   favDot: HTMLSpanElement;
   lastBlocksSig: string;
 };
 
 const guideRowCache = new Map<string, GuideRowRefs>();
 let renderedChannelOrderKey = "";
+let marqueeRaf = 0;
+
+function refreshChannelMarquees(): void {
+  cancelAnimationFrame(marqueeRaf);
+  marqueeRaf = requestAnimationFrame(() => {
+    for (const refs of guideRowCache.values()) {
+      const avail = refs.nameClip.clientWidth;
+      if (avail <= 0) continue;
+      const overflow = Math.ceil(refs.nameText.scrollWidth - avail);
+      if (overflow > 2) {
+        refs.nameText.style.setProperty("--ch-overflow", `-${overflow + 6}px`);
+        const dur = Math.max(4.6, Math.min(9.0, 3.8 + overflow / 24)).toFixed(1);
+        refs.nameText.style.setProperty("--ch-dur", `${dur}s`);
+        refs.nameClip.classList.add("is-overflow");
+      } else {
+        refs.nameClip.classList.remove("is-overflow");
+        refs.nameText.style.removeProperty("--ch-overflow");
+      }
+    }
+  });
+}
+
+if (typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(() => refreshChannelMarquees()).observe(els.guideList);
+}
+document.fonts?.ready.then(() => refreshChannelMarquees()).catch(() => {});
 
 function updateGuideRowContent(
   refs: GuideRowRefs,
@@ -726,14 +754,17 @@ function renderGuideList(scrollActiveIntoView = false): void {
     chMeta.className = "row-ch-meta";
     const chNameRow = document.createElement("div");
     chNameRow.className = "row-ch-name-row";
-    const chName = document.createElement("span");
-    chName.className = "row-ch-name";
-    chName.textContent = ch.name;
+    const nameClip = document.createElement("span");
+    nameClip.className = "row-ch-name-clip";
+    const nameText = document.createElement("span");
+    nameText.className = "row-ch-name-text";
+    nameText.textContent = ch.name;
+    nameClip.append(nameText);
     const favDot = document.createElement("span");
     favDot.className = "row-fav-dot";
     favDot.textContent = "★";
     favDot.hidden = !favorites.has(ch.id);
-    chNameRow.append(chName, favDot);
+    chNameRow.append(nameClip, favDot);
     const chCat = document.createElement("span");
     chCat.className = "row-ch-cat";
     chCat.textContent = channelCategory(ch.family);
@@ -756,7 +787,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
       }
     });
 
-    const refs: GuideRowRefs = { li, timeline, blocksLayer, favDot, lastBlocksSig: "" };
+    const refs: GuideRowRefs = { li, timeline, blocksLayer, nameClip, nameText, favDot, lastBlocksSig: "" };
     updateGuideRowContent(refs, ch, now, startMs, endMs);
     guideRowCache.set(ch.id, refs);
     frag.append(li);
@@ -764,6 +795,7 @@ function renderGuideList(scrollActiveIntoView = false): void {
 
   renderedChannelOrderKey = orderKey;
   els.guideList.replaceChildren(frag);
+  refreshChannelMarquees();
   if (scrollActiveIntoView && currentChannel) {
     guideRowCache.get(currentChannel.id)?.li.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
@@ -775,6 +807,7 @@ function toggleFavorite(channelId: string): void {
   saveFavorites();
   syncControlButtons();
   renderGuideList();
+  refreshChannelMarquees();
 }
 
 // --- Channel Tuning & Live Schedule Synchronization ---
