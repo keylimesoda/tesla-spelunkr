@@ -1299,9 +1299,16 @@ async function tuneYoutubeVideo(video: YtVideo): Promise<void> {
       throw new Error("No playable H.264 stream for this video (live, age-gated, private, or codec-unsupported).");
     }
     const proxyBase = client.getProxyBase();
-    const videoUrl = ytMediaUrl(chosen.url, proxyBase);
+    // In shim mode keep media on the residential IP: the shim's /media proxy
+    // fetches googlevideo itself with browser-like headers (and retries
+    // transient 403 flaps). The same-origin (Cloudflare) media route stays the
+    // fallback for other resolver modes.
+    const shimBase = shimUrlForSearch();
+    const mediaRoute = (raw: string): string =>
+      shimBase ? `${shimBase}/media?u=${encodeURIComponent(raw)}` : ytMediaUrl(raw, proxyBase);
+    const videoUrl = mediaRoute(chosen.url);
     const audioUrl =
-      playback.progressive || !playback.audio ? undefined : ytMediaUrl(playback.audio.url, proxyBase);
+      playback.progressive || !playback.audio ? undefined : mediaRoute(playback.audio.url);
 
     els.tuneMsg.textContent = `Tuning ${video.title}…`;
     await player.loadMp4(videoUrl, {

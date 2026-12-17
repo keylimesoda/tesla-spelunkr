@@ -30,6 +30,7 @@ import shutil
 import socketserver
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -299,7 +300,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         conn = None
         try:
-            conn = http.client.HTTPSConnection(target.netloc, timeout=30)
             headers = {"User-Agent": UA, "Origin": "https://www.youtube.com"}
             rng = self.headers.get("Range")
             if rng:
@@ -307,9 +307,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if_range = self.headers.get("If-Range")
             if if_range:
                 headers["If-Range"] = if_range
-            conn.request("GET", target.path + (("?" + target.query) if target.query else ""), headers=headers)
-            resp = conn.getresponse()
-            body = resp.read()
+            path = target.path + (("?" + target.query) if target.query else "")
+            # googlevideo intermittently 403s under request bursts (the same URL
+            # flips 403<->206 within minutes). Retry a couple of times before
+            # passing the failure through, so playback survives a flap.
+            resp = body = None
+            for attempt in range(3):
+                conn = http.client.HTTPSConnection(target.netloc, timeout=30)
+                try:
+                    conn.request("GET", path, headers=headers)
+                    resp = conn.getresponse()
+                    body = resp.read()
+                finally:
+                    conn.close()
+                    conn = None
+                if resp.status != 403 or attempt == 2:
+                    break
+                log(f"media proxy: upstream 403, retrying ({attempt + 1}/2) after 2.5s")
+                time.sleep(2.5)
 
             self.send_response(resp.status)
             self._cors()

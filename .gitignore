@@ -4,3 +4,5 @@ dist
 publish
 libavjs
 .DS_Store
+public/libav-h264/
+__pycache__/
