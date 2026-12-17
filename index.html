@@ -232,6 +232,7 @@
         <div id="view-rocker" role="tablist" aria-label="Browse layout">
           <button id="tab-grid" class="rocker-tab active" role="tab" aria-selected="true" data-tab="grid">GUIDE</button>
           <button id="tab-now" class="rocker-tab" role="tab" aria-selected="false" data-tab="now">ON NOW</button>
+          <button id="tab-yt" class="rocker-tab" role="tab" aria-selected="false" data-tab="yt">SEARCH</button>
         </div>
 
         <nav id="category-tabs" aria-label="Channel categories">
@@ -290,6 +291,31 @@
           <div id="now-cards-status" hidden></div>
           <div id="now-cards-grid" role="list" aria-label="On now channels"></div>
         </div>
+
+        <!-- Pane C: YouTube Request Line (search -> resolve -> same WASM pipeline) -->
+        <div id="pane-yt" hidden>
+          <div id="yt-bar">
+            <input
+              id="yt-input"
+              type="search"
+              placeholder="SEARCH YOUTUBE…"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              enterkeyhint="search"
+              aria-label="Search YouTube"
+            />
+            <button id="yt-go" class="hw-ivory yt-go-btn" aria-label="Search YouTube">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4.3-4.3" />
+              </svg>
+              <span>FIND</span>
+            </button>
+          </div>
+          <div id="yt-status" hidden></div>
+          <ol id="yt-results" aria-label="YouTube search results"></ol>
+        </div>
       </main>
     </div>
   </div>
@@ -327,6 +353,37 @@
       <button type="button" id="set-hud" class="hw-switch" role="switch" aria-checked="false">
         <span class="hw-switch-thumb"></span>
       </button>
+    </div>
+
+    <div class="cal-section">
+      <span class="cal-label">YOUTUBE REQUEST LINE</span>
+      <div id="yt-resolver-group" class="cal-segmented" role="group" aria-label="Stream resolver">
+        <button type="button" class="seg-btn" data-resolver="shim">SHIM</button>
+        <button type="button" class="seg-btn" data-resolver="wasm">WASM</button>
+      </div>
+      <input
+        id="yt-resolver-url"
+        class="cal-text-input"
+        type="text"
+        inputmode="url"
+        placeholder="http://home-box:8099"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="Resolver URL"
+      />
+      <input
+        id="yt-resolver-key"
+        class="cal-text-input"
+        type="password"
+        placeholder="PROXY KEY (OPTIONAL)"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="Resolver proxy key"
+        hidden
+      />
+      <p class="cal-hint" id="yt-resolver-hint"></p>
     </div>
 
     <button type="button" id="cal-fullscreen" class="hw-key cal-fs-btn">

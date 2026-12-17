@@ -1,6 +1,6 @@
 # SPELUNKR · Tesla Retro Cable
 
-An unofficial Tesla browser client for [Spelunkr.tv](https://spelunkr.tv) — 24/7 synchronized retro cable TV from the Internet Archive — powered by a **zero-`<video>` WebAssembly H.264 → WebGL2** pipeline with **WebCodecs AAC + closed-loop A/V sync PLL**.
+An unofficial Tesla browser client for [Spelunkr.tv](https://spelunkr.tv) — 24/7 synchronized retro cable TV from the Internet Archive — powered by a **zero-`<video>` WebAssembly H.264 → WebGL2** pipeline with **WebCodecs AAC + closed-loop A/V sync PLL**. An optional **YouTube request line** adds keyless search on top, playing resolved H.264/AAC streams through the same pipeline.
 
 ## Architecture
 
@@ -30,6 +30,63 @@ Your site will be live at `https://tesla-spelunkr.pages.dev` (or a custom domain
 ### Alternative: GitHub Pages + Standalone Worker
 
 If you prefer hosting the static bundle on GitHub Pages (from the `deploy` branch), deploy [`worker/spelunkr-proxy.js`](worker/spelunkr-proxy.js) as a free Cloudflare Worker and enter its URL once in the in-app **Settings** modal (or generate a `#proxy=...` wiring link from your phone).
+
+## YouTube Request Line
+
+An optional searchable YouTube mode on the same console: the **SEARCH** tab (or the `S` key)
+scrapes YouTube's public results page, and tapping a result resolves real stream URLs and
+plays them through the exact same WASM H.264 → WebGL2 pipeline as the archival channels —
+CRT scanlines, station-break bumps, and all. When a request finishes, the console zaps back
+to the last tuned channel, like a real TV moving on to the next program.
+
+### How the pieces fit
+
+| Piece | Role | yt-dlp? |
+| --- | --- | --- |
+| Search | Scrape `youtube.com/results` → `ytInitialData` walk (`src/yt.ts`), via the same-origin `/api/yt/search` Pages Function or the home shim | No |
+| Resolve | Turn a video id into H.264 MP4 + AAC M4A stream URLs. YouTube strips stream URLs from player responses served to plain HTTP clients (verified: 0/40 formats usable raw; native yt-dlp resolves 61/61), so this step needs a real extractor | **Yes** |
+| Play | Existing `WasmMp4Player` (+ new `audioUrl` option for DASH video/audio pairs), bytes through the `/api/yt/media` Range proxy | No |
+
+Only H.264 (avc1) MP4 + AAC (mp4a) streams are selected — the WASM decoder handles exactly
+those. VP9/AV1/Opus formats are skipped by the picker.
+
+### Resolver modes (CALIBRATE → YOUTUBE REQUEST LINE)
+
+- **SHIM** (recommended): run `tools/yt-resolver-shim.py` on an always-on home machine with
+  yt-dlp installed (`pipx install yt-dlp`), then point the console at it:
+
+  ```sh
+  python3 tools/yt-resolver-shim.py --host 0.0.0.0 --port 8099
+  ```
+
+  Expose it however you already trust (Tailscale, Cloudflare Tunnel, port forward + TLS) —
+  the shim has no auth of its own. Search, resolve, and media then all stay on your
+  residential IP, which is the only thing YouTube's bot wall reliably accepts today.
+- **WASM** (experimental): `@project516/yt-dlp-wasm` runs yt-dlp in the browser on Pyodide
+  (~20 MB first load, needs JSPI — Chrome 137+/current Firefox/Safari). It is loaded at
+  runtime from a CDN and never bundled (AGPL-3.0). Set its CORS proxy URL (and key, if the
+  proxy requires one) in the same settings row. Upstream warns that YouTube often refuses
+  Cloudflare Worker IPs — their `packages/cors-proxy` + `setup.sh` home install (residential
+  IP via Cloudflare Tunnel) is the reliable choice.
+
+### Reliability notes
+
+- YouTube's bot wall is an arms race. Datacenter IPs (including Cloudflare Workers) get
+  challenged; residential IPs work today. Expect occasional breakage — keep yt-dlp updated.
+- Resolved googlevideo URLs expire (hours). Each request re-resolves; a stream that dies
+  mid-video shows a playback error — zap and re-request.
+- Unofficial fan project, personal use only: this scrapes YouTube against its ToS, like
+  every other unofficial client in this README's spirit. Keep it that way.
+
+### Dev testing
+
+`npm run dev` serves `/api/yt/*` locally (`dev/yt-dev-middleware.mjs` mirrors the Pages
+Function). For the full engine test — live search scrape, shim resolve, H.264 pick, and
+Range-byte playback proof (the harness spawns its own shim on port 8765):
+
+```sh
+node tools/test-yt.ts
+```
 
 ## Local Development
 
