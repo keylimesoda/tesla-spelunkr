@@ -987,9 +987,6 @@ export type LoadMp4Options = {
   startOffsetSec?: number;
   moovHint?: number;
   gainDb?: number;
-  /** Separate AAC/M4A audio file (YouTube DASH): audio samples are Range-streamed
-   *  from this URL instead of the video file's own audio track. */
-  audioUrl?: string;
   onStatus?: (telemetry: PlayerTelemetry) => void;
   onEnded?: () => void;
 };
@@ -1171,18 +1168,12 @@ export class WasmMp4Player {
       this.renderer.setCrtEnabled(this.crtEnabled);
     }
 
-    const [libav, index, audioIndex] = await Promise.all([
+    const [libav, index] = await Promise.all([
       factory(),
       loadMp4Index(url, opts.moovHint, signal).catch((err) => {
         if (generation !== this.generation || signal.aborted) return null as unknown as ParsedMp4Index;
         throw err;
       }),
-      opts.audioUrl
-        ? loadMp4Index(opts.audioUrl, undefined, signal).catch((err) => {
-            if (generation !== this.generation || signal.aborted) return null as unknown as ParsedMp4Index;
-            throw err;
-          })
-        : Promise.resolve(null),
     ]);
 
     if (generation !== this.generation || signal.aborted || !index) {
@@ -1196,10 +1187,8 @@ export class WasmMp4Player {
       Math.min(opts.startOffsetSec ?? 0, Math.max(0, index.durationSec - 1)),
     );
 
-    // DASH mode (opts.audioUrl): the audio track lives in a separate M4A file.
-    const audioTrack = audioIndex?.audio ?? index.audio;
-    if (audioTrack && this.audio) {
-      await this.audio.configureFromTrack(audioTrack);
+    if (index.audio && this.audio) {
+      await this.audio.configureFromTrack(index.audio);
     } else if (this.audio) {
       this.audio.disable("no audio track");
     }
@@ -1213,12 +1202,8 @@ export class WasmMp4Player {
     if (generation !== this.generation || signal.aborted) return;
 
     const reader = new RangeChunkReader(url, index.fileSize, signal);
-    // Each file gets its own sliding-window Range reader (DASH video and audio differ).
-    const audioReader =
-      audioIndex && opts.audioUrl
-        ? new RangeChunkReader(opts.audioUrl, audioIndex.fileSize, signal)
-        : reader;
     const videoTrack = index.video;
+    const audioTrack = index.audio;
 
     let videoIdx = findKeyframeAtOrBefore(videoTrack, targetStartSec);
     const actualStartSec = videoIdx < videoTrack.count ? videoTrack.ptsSec[videoIdx] : targetStartSec;
@@ -1556,7 +1541,7 @@ export class WasmMp4Player {
             expectedAudioIdx + 1 < audioTrack.count
               ? audioTrack.ptsSec[expectedAudioIdx + 1]
               : pts + 1024 / audioTrack.sampleRate;
-          const raw = await audioReader.read(off, sz);
+          const raw = await reader.read(off, sz);
           if (generation !== this.generation || signal.aborted) break;
           // If audioIdx was re-anchored by unlock while awaiting network, discard stale sample
           if (audioIdx !== expectedAudioIdx) break;

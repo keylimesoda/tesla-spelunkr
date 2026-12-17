@@ -1,8 +1,6 @@
 // Cloudflare Pages Function: same-origin passthrough for Spelunkr.tv schedules,
-// bump audio, Internet Archive Range-seekable MP4 streams, and the YouTube
-// request line (results-page search + googlevideo Range passthrough).
-// Allowlisted strictly to spelunkr.tv/broadcast, audio.spelunkr.tv/bumps,
-// archive.org/download, and youtube.com results / *.googlevideo.com media.
+// bump audio, and Internet Archive Range-seekable MP4 streams.
+// Allowlisted strictly to spelunkr.tv/broadcast, audio.spelunkr.tv/bumps, and archive.org/download.
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -26,92 +24,6 @@ function hasPathTraversal(rawPath: string): boolean {
   } catch {
     return true;
   }
-}
-
-const YT_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-function isYouTubeMediaHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  return (
-    h === "googlevideo.com" ||
-    h.endsWith(".googlevideo.com") ||
-    h === "youtube.com" ||
-    h.endsWith(".youtube.com")
-  );
-}
-
-// YouTube request line routes (GET/HEAD only, fixed upstream hosts):
-//   /api/yt/search?q=...   scrape the public results page (client parses ytInitialData)
-//   /api/yt/media?u=<url>  Range passthrough for resolved googlevideo stream URLs
-async function handleYtRoute(request: Request, url: URL, tail: string): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return badRequest("Method not allowed", 405);
-  }
-
-  if (tail === "search") {
-    const q = (url.searchParams.get("q") ?? "").trim();
-    if (!q || q.length > 200) return badRequest("Missing or oversized query", 400);
-    const upstream = await fetch(
-      `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=en&gl=US`,
-      {
-        method: request.method,
-        headers: {
-          "User-Agent": YT_UA,
-          "Accept-Language": "en-US,en;q=0.9",
-          Cookie: "***",
-        },
-        redirect: "follow",
-      },
-    );
-    const headers = new Headers(CORS_HEADERS);
-    headers.set("Content-Type", upstream.headers.get("Content-Type") ?? "text/html; charset=utf-8");
-    headers.set("Cache-Control", "private, max-age=60");
-    return new Response(request.method === "HEAD" ? null : upstream.body, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers,
-    });
-  }
-
-  if (tail === "media") {
-    const raw = url.searchParams.get("u");
-    if (!raw) return badRequest("Missing u parameter", 400);
-    let target: URL;
-    try {
-      target = new URL(raw);
-    } catch {
-      return badRequest("Invalid u parameter", 400);
-    }
-    if (target.protocol !== "https:" || !isYouTubeMediaHost(target.hostname)) {
-      return badRequest("u must be an https YouTube/Googlevideo URL", 400);
-    }
-    const upstreamHeaders = new Headers();
-    const range = request.headers.get("Range");
-    if (range) upstreamHeaders.set("Range", range);
-    const ifRange = request.headers.get("If-Range");
-    if (ifRange) upstreamHeaders.set("If-Range", ifRange);
-    upstreamHeaders.set("User-Agent", YT_UA);
-    upstreamHeaders.set("Origin", "https://www.youtube.com");
-    const upstream = await fetch(target.toString(), {
-      method: request.method,
-      headers: upstreamHeaders,
-      redirect: "follow",
-    });
-    const headers = new Headers(CORS_HEADERS);
-    for (const h of ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"]) {
-      const val = upstream.headers.get(h);
-      if (val) headers.set(h, val);
-    }
-    headers.set("Cache-Control", "private, no-store");
-    return new Response(request.method === "HEAD" ? null : upstream.body, {
-      status: upstream.status,
-      statusText: upstream.statusText,
-      headers,
-    });
-  }
-
-  return badRequest("Unknown YouTube route", 404);
 }
 
 export async function onRequest(context: { request: Request }): Promise<Response> {
@@ -140,10 +52,6 @@ export async function onRequest(context: { request: Request }): Promise<Response
   const tail = rest.slice(slash + 1);
   if (!tail || hasPathTraversal(tail)) {
     return badRequest("Invalid path", 400);
-  }
-
-  if (route === "yt") {
-    return handleYtRoute(request, url, tail);
   }
 
   let upstreamUrl: string;

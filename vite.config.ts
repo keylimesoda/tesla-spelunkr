@@ -1,16 +1,7 @@
 import { defineConfig } from "vite";
-import { ytDevMiddleware } from "./dev/yt-dev-middleware.mjs";
 
 export default defineConfig({
   base: "./",
-  plugins: [
-    {
-      name: "yt-request-line-dev-api",
-      configureServer(server) {
-        server.middlewares.use(ytDevMiddleware);
-      },
-    },
-  ],
   server: {
     proxy: {
       "/api/broadcast": {
