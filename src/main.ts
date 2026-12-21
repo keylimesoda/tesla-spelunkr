@@ -11,6 +11,15 @@ import {
   type AspectMode,
   type PlayerTelemetry,
 } from "./wasm-mp4-player";
+import {
+  createShimResolver,
+  createWasmResolver,
+  ytMediaUrl,
+  ytSearch,
+  type YtPlayback,
+  type YtResolver,
+  type YtVideo,
+} from "./yt";
 
 const $ = <T extends Element>(sel: string): T => document.querySelector(sel) as T;
 
@@ -96,6 +105,20 @@ const els = {
   nowCardsStatus: $<HTMLElement>("#now-cards-status"),
   nowCardsGrid: $<HTMLElement>("#now-cards-grid"),
 
+  // YouTube Request Line
+  tabYt: $<HTMLButtonElement>("#tab-yt"),
+  paneYt: $<HTMLElement>("#pane-yt"),
+  ytInput: $<HTMLInputElement>("#yt-input"),
+  ytGo: $<HTMLButtonElement>("#yt-go"),
+  ytStatus: $<HTMLElement>("#yt-status"),
+  ytResults: $<HTMLOListElement>("#yt-results"),
+
+  // Request Line resolver settings
+  ytResolverGroup: $<HTMLElement>("#yt-resolver-group"),
+  ytResolverUrl: $<HTMLInputElement>("#yt-resolver-url"),
+  ytResolverKey: $<HTMLInputElement>("#yt-resolver-key"),
+  ytResolverHint: $<HTMLElement>("#yt-resolver-hint"),
+
   // Monitor Calibration Popover
   calBackdrop: $<HTMLElement>("#cal-backdrop"),
   calPopover: $<HTMLElement>("#cal-popover"),
@@ -130,6 +153,9 @@ const LS_FAVS = "tesla-spelunkr.favorites";
 const LS_CRT = "tesla-spelunkr.crt";
 const LS_HUD = "tesla-spelunkr.hud";
 const LS_ASPECT = "tesla-spelunkr.aspect";
+const LS_YT_RESOLVER = "***";
+const LS_YT_RESOLVER_URL = "tesla-spelunkr.yt-resolver-url";
+const LS_YT_RESOLVER_KEY = "***";
 
 function base64urlDecode(s: string): string | null {
   try {
@@ -140,11 +166,19 @@ function base64urlDecode(s: string): string | null {
 }
 
 function applyProxyHash(): void {
-  const m = location.hash.match(/^#proxy=(.+)$/);
+  const m = location.hash.match(/^#(proxy|ytshim)=(.+)$/);
   if (!m) return;
-  const decoded = base64urlDecode(m[1]);
+  const kind = m[1];
+  const raw = m[2];
+  const decoded = /^https?:\/\//i.test(raw) ? raw : base64urlDecode(raw);
   if (decoded && /^https?:\/\//i.test(decoded)) {
-    localStorage.setItem(LS_PROXY, decoded.replace(/\/+$/, ""));
+    const clean = decoded.replace(/\/+$/, "");
+    if (kind === "proxy") {
+      localStorage.setItem(LS_PROXY, clean);
+    } else {
+      localStorage.setItem(LS_YT_RESOLVER, "shim");
+      localStorage.setItem(LS_YT_RESOLVER_URL, clean);
+    }
     history.replaceState(null, "", location.pathname + location.search);
   }
 }
@@ -176,7 +210,7 @@ let tuneGeneration = 0;
 
 // Primary Modes & Overlays
 let viewMode: "watch" | "guide" = "watch";
-let browseTab: "grid" | "now" = "grid";
+let browseTab: "grid" | "now" | "yt" = "grid";
 let nowJumpMin = 0; // 0 | 30 | 60
 let folioOpen = false;
 let calOpen = false;
@@ -187,6 +221,22 @@ let crtEnabled = localStorage.getItem(LS_CRT) !== "0";
 let hudEnabled = localStorage.getItem(LS_HUD) === "1";
 let aspectMode: AspectMode = (localStorage.getItem(LS_ASPECT) as AspectMode | null) || "fit";
 if (!["fit", "4:3", "fill"].includes(aspectMode)) aspectMode = "fit";
+
+// --- YouTube Request Line state ---
+const YT_MAX_HEIGHT = 720; // Tesla screens are ~720p-class; H.264 1080p60 decodes rough on them
+const DEFAULT_YT_SHIM_URL =
+  ((import.meta.env.VITE_YT_SHIM_URL as string | undefined) ?? "").trim().replace(/\/+$/, "") ||
+  "https://yt.electriclab.net/d54af26aeeaba66a35c771727471f399";
+const storedYtUrl = localStorage.getItem(LS_YT_RESOLVER_URL);
+const storedYtMode = localStorage.getItem(LS_YT_RESOLVER) as "shim" | "wasm" | "" | null;
+let ytResolverUrl = storedYtUrl !== null ? storedYtUrl : DEFAULT_YT_SHIM_URL;
+let ytResolverMode: "shim" | "wasm" | "" =
+  storedYtMode !== null ? storedYtMode : ytResolverUrl ? "shim" : "";
+let ytResolverKey = localStorage.getItem(LS_YT_RESOLVER_KEY) ?? "";
+let ytResults: YtVideo[] = [];
+let ytSearching = false;
+let activeVod: { video: YtVideo; prevChannel: SpelunkrChannel | null } | null = null;
+let wasmResolverPromise: Promise<YtResolver> | null = null;
 
 player.setCrtEnabled(crtEnabled);
 player.setAspectMode(aspectMode);
@@ -281,24 +331,34 @@ function setViewMode(mode: "watch" | "guide"): void {
   syncControlButtons();
 }
 
-function setBrowseTab(tab: "grid" | "now"): void {
+function setBrowseTab(tab: "grid" | "now" | "yt"): void {
   browseTab = tab;
   const isGrid = tab === "grid";
+  const isYt = tab === "yt";
   els.tabGrid.classList.toggle("active", isGrid);
   els.tabGrid.setAttribute("aria-selected", String(isGrid));
-  els.tabNow.classList.toggle("active", !isGrid);
-  els.tabNow.setAttribute("aria-selected", String(!isGrid));
+  els.tabNow.classList.toggle("active", tab === "now");
+  els.tabNow.setAttribute("aria-selected", String(tab === "now"));
+  els.tabYt.classList.toggle("active", isYt);
+  els.tabYt.setAttribute("aria-selected", String(isYt));
   els.railStepper.hidden = !isGrid;
-  els.railJumps.hidden = isGrid;
+  els.railJumps.hidden = isGrid || isYt;
   els.paneGrid.hidden = !isGrid;
-  els.paneNow.hidden = isGrid;
+  els.paneNow.hidden = tab !== "now";
+  els.paneYt.hidden = !isYt;
   renderActiveBrowsePane(true);
+  if (isYt) {
+    // Let the tap land first, then raise the on-screen keyboard.
+    window.setTimeout(() => els.ytInput.focus({ preventScroll: true }), 80);
+  }
 }
 
 function renderActiveBrowsePane(scrollActive = false): void {
   if (browseTab === "grid") {
     renderGuideList(scrollActive);
     refreshChannelMarquees();
+  } else if (browseTab === "yt") {
+    renderYtResults();
   } else {
     renderNowCards(true);
   }
@@ -443,6 +503,24 @@ function syncControlButtons(): void {
     const isFs = !!document.fullscreenElement;
     els.calFsLabel.textContent = isFs ? "EXIT FULLSCREEN" : "BROWSER FULLSCREEN";
   }
+
+  // YouTube request line resolver controls
+  for (const btn of els.ytResolverGroup.querySelectorAll<HTMLButtonElement>(".seg-btn")) {
+    btn.classList.toggle("active", btn.dataset.resolver === ytResolverMode);
+  }
+  if (document.activeElement !== els.ytResolverUrl) els.ytResolverUrl.value = ytResolverUrl;
+  if (document.activeElement !== els.ytResolverKey) els.ytResolverKey.value = ytResolverKey;
+  els.ytResolverKey.hidden = ytResolverMode !== "wasm";
+  els.ytResolverUrl.placeholder =
+    ytResolverMode === "wasm"
+      ? "https://home-proxy.example (yt-dlp-wasm CORS proxy)"
+      : "http://home-box:8099 (yt-resolver-shim)";
+  els.ytResolverHint.textContent =
+    ytResolverMode === "wasm"
+      ? "EXPERIMENTAL — runs yt-dlp in the browser (Pyodide, needs JSPI, ~20 MB first load). Point at your own yt-dlp-wasm CORS proxy; YouTube often refuses Cloudflare Worker IPs, so a home proxy works best."
+      : ytResolverMode === "shim"
+        ? "Run tools/yt-resolver-shim.py on an always-on home machine (native yt-dlp). Search and playback then stay off datacenter IPs. Empty URL = same-origin proxy only."
+        : "Pick a resolver to enable YouTube playback. Search and browsing work without one.";
 
   if (currentChannel) {
     const isFav = favorites.has(currentChannel.id);
@@ -1078,6 +1156,215 @@ function toggleFavorite(channelId: string): void {
   renderActiveBrowsePane();
 }
 
+// --- YouTube Request Line (search → resolve → existing WASM H.264 pipeline) ---
+function setYtStatus(message: string, kind: "info" | "error" = "info"): void {
+  els.ytStatus.hidden = !message;
+  els.ytStatus.textContent = message;
+  els.ytStatus.classList.toggle("is-error", kind === "error");
+}
+
+function ytResolverConfigured(): boolean {
+  return !!ytResolverUrl && (ytResolverMode === "shim" || ytResolverMode === "wasm");
+}
+
+/** The home shim also serves /search, keeping YouTube fully off datacenter IPs. */
+function shimUrlForSearch(): string | null {
+  return ytResolverMode === "shim" && ytResolverUrl ? ytResolverUrl.replace(/\/+$/, "") : null;
+}
+
+async function getResolver(onPhase?: (msg: string) => void): Promise<YtResolver> {
+  if (!ytResolverConfigured()) {
+    throw new Error(
+      "No resolver configured — open CALIBRATE → YOUTUBE REQUEST LINE and point it at your shim or WASM proxy (see README).",
+    );
+  }
+  if (ytResolverMode === "shim") {
+    return createShimResolver(ytResolverUrl, { maxHeight: YT_MAX_HEIGHT });
+  }
+  if (!wasmResolverPromise) {
+    wasmResolverPromise = createWasmResolver(ytResolverUrl, {
+      key: ytResolverKey || undefined,
+      maxHeight: YT_MAX_HEIGHT,
+      onPhase,
+    });
+  }
+  return wasmResolverPromise;
+}
+
+function ytThumbUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
+}
+
+async function runYtSearch(): Promise<void> {
+  const q = els.ytInput.value.trim();
+  if (!q || ytSearching) return;
+  ytSearching = true;
+  els.ytGo.disabled = true;
+  setYtStatus(`SEARCHING "${q}"…`);
+  els.ytResults.replaceChildren();
+  try {
+    const results = await ytSearch(q, {
+      proxyBase: client.getProxyBase(),
+      shimUrl: shimUrlForSearch(),
+      limit: 25,
+    });
+    ytResults = results;
+    renderYtResults();
+    setYtStatus(results.length ? `${results.length} RESULTS · TAP TO REQUEST` : "NO RESULTS");
+  } catch (err) {
+    setYtStatus(err instanceof Error ? err.message : String(err), "error");
+  } finally {
+    ytSearching = false;
+    els.ytGo.disabled = false;
+  }
+}
+
+function renderYtResults(): void {
+  const frag = document.createDocumentFragment();
+  for (const video of ytResults) {
+    const isPlaying = activeVod?.video.id === video.id;
+    const li = document.createElement("li");
+    li.className = "yt-row" + (isPlaying ? " is-playing" : "");
+
+    const thumb = document.createElement("div");
+    thumb.className = "yt-thumb";
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.alt = "";
+    img.src = video.thumbnail || ytThumbUrl(video.id);
+    img.addEventListener("error", () => img.remove());
+    thumb.append(img);
+    if (video.durationText) {
+      const dur = document.createElement("span");
+      dur.className = "yt-dur";
+      dur.textContent = video.durationText;
+      thumb.append(dur);
+    }
+
+    const main = document.createElement("div");
+    main.className = "yt-main";
+    const title = document.createElement("div");
+    title.className = "yt-title";
+    title.textContent = video.title;
+    const meta = document.createElement("div");
+    meta.className = "yt-meta";
+    meta.textContent = [video.author, video.viewsText, video.publishedText].filter(Boolean).join(" · ");
+    main.append(title, meta);
+
+    li.append(thumb, main);
+    li.addEventListener("click", () => {
+      void tuneYoutubeVideo(video);
+    });
+    frag.append(li);
+  }
+  els.ytResults.replaceChildren(frag);
+}
+
+function updateVodUi(video: YtVideo): void {
+  els.osdTitle.textContent = video.title;
+  els.osdYear.textContent = "";
+  els.osdMeta.textContent = video.author ? `YOUTUBE · ${video.author}` : "YOUTUBE";
+  els.osdProgressFill.style.width = "0%";
+  els.osdChName.textContent = "YOUTUBE";
+  els.osdDial.textContent = "--";
+  els.dkCh.textContent = "REQUEST LINE";
+  els.dkDial.textContent = "CH.--";
+  els.dkTitle.textContent = video.title;
+  els.dkYear.textContent = "";
+  els.dkRem.hidden = true;
+  els.dkProgFill.style.width = "0%";
+  els.dkNextBtn.hidden = true;
+  syncControlButtons();
+}
+
+async function tuneYoutubeVideo(video: YtVideo): Promise<void> {
+  // Synchronously unlock Web Audio inside the user gesture, before any await.
+  player.unlockAudio();
+  bumpAudio.unlock();
+
+  const gen = ++tuneGeneration;
+  activeVod = { video, prevChannel: currentChannel };
+  currentSchedule = null;
+  activeAiringId = null;
+
+  triggerTuneFlash();
+  player.stop();
+  bumpAudio.stop();
+  els.bumpOverlay.hidden = true;
+  els.tuneOverlay.hidden = false;
+  els.tuneChannel.textContent = "YOUTUBE REQUEST";
+  els.tuneMsg.textContent = `Resolving "${video.title}"…`;
+  updateVodUi(video);
+  setViewMode("watch");
+  renderYtResults();
+
+  try {
+    const resolver = await getResolver((msg) => {
+      if (gen === tuneGeneration) els.tuneMsg.textContent = msg;
+    });
+    if (gen !== tuneGeneration) return;
+    const playback: YtPlayback = await resolver(video.id);
+    if (gen !== tuneGeneration) return;
+    const chosen = playback.progressive ?? playback.video;
+    if (!chosen) {
+      throw new Error("No playable H.264 stream for this video (live, age-gated, private, or codec-unsupported).");
+    }
+    const proxyBase = client.getProxyBase();
+    // In shim mode keep media on the residential IP: the shim's /media proxy
+    // fetches googlevideo itself with browser-like headers (and retries
+    // transient 403 flaps). The same-origin (Cloudflare) media route stays the
+    // fallback for other resolver modes.
+    const shimBase = shimUrlForSearch();
+    const mediaRoute = (raw: string): string =>
+      shimBase ? `${shimBase}/media?u=${encodeURIComponent(raw)}` : ytMediaUrl(raw, proxyBase);
+    const videoUrl = mediaRoute(chosen.url);
+    const audioUrl =
+      playback.progressive || !playback.audio ? undefined : mediaRoute(playback.audio.url);
+
+    els.tuneMsg.textContent = `Tuning ${video.title}…`;
+    await player.loadMp4(videoUrl, {
+      audioUrl,
+      onStatus: (t: PlayerTelemetry) => {
+        if (gen !== tuneGeneration) return;
+        els.nowTelemetry.textContent = t.message;
+        els.osdHud.textContent = t.message;
+        if (t.phase === "playing") {
+          const wasTuning = !els.tuneOverlay.hidden;
+          els.tuneOverlay.hidden = true;
+          if (wasTuning && viewMode === "watch" && els.watchOsd.classList.contains("visible")) {
+            showOsdTemporarily();
+          }
+        } else if (t.phase === "loading" || t.phase === "seeking") {
+          els.tuneOverlay.hidden = false;
+          els.tuneMsg.textContent = t.message;
+        }
+      },
+      onEnded: () => {
+        if (gen !== tuneGeneration || !activeVod) return;
+        els.tuneOverlay.hidden = false;
+        els.tuneChannel.textContent = "YOUTUBE REQUEST";
+        els.tuneMsg.textContent = "Request complete — zapping back to cable…";
+        // Cable-box courtesy: drift back to the last tuned channel after a beat.
+        window.setTimeout(() => {
+          if (gen !== tuneGeneration || !activeVod) return;
+          const back = activeVod.prevChannel ?? channels[0] ?? null;
+          activeVod = null;
+          if (back) void tuneChannel(back);
+        }, 6000);
+      },
+    });
+  } catch (err) {
+    if (gen !== tuneGeneration) return;
+    const msg = err instanceof Error ? err.message : String(err);
+    activeVod = null;
+    els.tuneOverlay.hidden = false;
+    els.tuneChannel.textContent = "YOUTUBE REQUEST";
+    els.tuneMsg.textContent = `Playback error: ${msg}`;
+    els.nowTelemetry.textContent = `Error: ${msg}`;
+  }
+}
+
 // --- Channel Tuning & Live Schedule Synchronization ---
 async function playCurrentAiring(ch: SpelunkrChannel, schedule: ChannelSchedule, gen: number): Promise<void> {
   const airing = schedule.airing(Date.now());
@@ -1157,6 +1444,7 @@ async function tuneChannel(ch: SpelunkrChannel, showZap = false): Promise<void> 
   bumpAudio.unlock();
 
   const gen = ++tuneGeneration;
+  activeVod = null; // zapping to cable cancels any YouTube request
   const isSwitch = currentChannel !== null && currentChannel.id !== ch.id;
   currentChannel = ch;
   currentSchedule = null;
@@ -1237,7 +1525,7 @@ setInterval(() => {
   els.liveClock.textContent = formatClockWithSeconds(now);
   els.osdClock.textContent = formatClock(now);
 
-  if (currentChannel && currentSchedule) {
+  if (currentChannel && currentSchedule && !activeVod) {
     const airing = currentSchedule.airing(now);
     updateNowPlayingUi(currentChannel, currentSchedule);
     updateBumpOverlay(airing, currentChannel);
@@ -1272,6 +1560,17 @@ window.addEventListener("keydown", unlockOnGesture, { capture: true, passive: tr
 // --- Event Wiring ---
 els.tabGrid.addEventListener("click", () => setBrowseTab("grid"));
 els.tabNow.addEventListener("click", () => setBrowseTab("now"));
+els.tabYt.addEventListener("click", () => setBrowseTab("yt"));
+
+els.ytGo.addEventListener("click", () => {
+  void runYtSearch();
+});
+els.ytInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    void runYtSearch();
+  }
+});
 
 els.tlPrev.addEventListener("click", () => {
   if (timelineOffsetSlots > 0) {
@@ -1488,6 +1787,28 @@ els.setHud.addEventListener("click", () => {
   syncControlButtons();
 });
 
+// YouTube request line resolver settings
+els.ytResolverGroup.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".seg-btn");
+  const mode = btn?.dataset.resolver as "shim" | "wasm" | undefined;
+  if (!mode) return;
+  ytResolverMode = ytResolverMode === mode ? "" : mode; // tap the active one again to unset
+  localStorage.setItem(LS_YT_RESOLVER, ytResolverMode);
+  wasmResolverPromise = null;
+  syncControlButtons();
+});
+const saveYtResolverUrl = (): void => {
+  ytResolverUrl = els.ytResolverUrl.value.trim().replace(/\/+$/, "");
+  localStorage.setItem(LS_YT_RESOLVER_URL, ytResolverUrl);
+  syncControlButtons();
+};
+els.ytResolverUrl.addEventListener("change", saveYtResolverUrl);
+els.ytResolverUrl.addEventListener("blur", saveYtResolverUrl);
+els.ytResolverKey.addEventListener("change", () => {
+  ytResolverKey = els.ytResolverKey.value.trim();
+  localStorage.setItem(LS_YT_RESOLVER_KEY, ytResolverKey);
+});
+
 els.calFullscreen.addEventListener("click", () => {
   if (document.fullscreenElement) void document.exitFullscreen();
   else void document.documentElement.requestFullscreen().catch(() => {});
@@ -1500,6 +1821,14 @@ document.addEventListener("fullscreenchange", () => {
 
 // Keyboard shortcuts (desktop testing & Bluetooth/steering remotes)
 window.addEventListener("keydown", (e) => {
+  const target = e.target as HTMLElement | null;
+  const typing =
+    !!target &&
+    (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+  if (typing) {
+    if (e.key === "Escape") target.blur();
+    return;
+  }
   if (calOpen) {
     if (e.key === "Escape") closeCalibration();
     return;
@@ -1524,6 +1853,10 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "g" || e.key === "G") {
     closeFolio();
     setViewMode(viewMode === "guide" ? "watch" : "guide");
+  } else if (e.key === "s" || e.key === "S") {
+    closeFolio();
+    setBrowseTab("yt");
+    if (viewMode !== "guide") setViewMode("guide");
   } else if (e.key === "i" || e.key === "I" || e.key === "f" || e.key === "F") {
     toggleFolio();
   } else if (e.key === " ") {
